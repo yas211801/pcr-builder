@@ -666,7 +666,7 @@ function go(k){tab=k;document.querySelectorAll(".tab").forEach(s=>s.style.displa
 function renderTab(){
  document.querySelectorAll("textarea[data-p='budget']").forEach(t=>t.value=S.budget||"");
  if(tab==="details"){fields("g-details","details");fields("g-approval","approval")}
- if(tab==="impact"){fields("g-contract","contract");fields("g-funding","funding");renderPrev();renderPanel();const h=document.getElementById("regHint"),k=regFor().length;h.textContent=REG.length?(k?`${k} PCR(s) in the register for ${S.meta.contract||S.meta.vendor}.`:`No PCRs in the register for ${S.meta.contract||"this contract"}.`):"Import a PCR register in Settings to fill this automatically."}
+ if(tab==="impact"){if(REG.length&&!S.prev.length&&regFor().length){loadFromReg(false);return}fields("g-contract","contract");fields("g-funding","funding");renderPrev();renderPanel();const h=document.getElementById("regHint"),k=regFor().length;h.textContent=REG.length?(k?`${k} PCR(s) in the register for ${S.meta.contract||S.meta.vendor}.`:`No PCRs in the register for ${S.meta.contract||"this contract"}.`):"No PCR register in this browser yet. Import it in Settings (it is saved per browser)."}
  if(tab==="summary"){fields("g-sum1","sum1");fields("g-just","just");fields("g-comm","comm");fields("g-scope","scope");renderDelays()}
  if(tab==="evidence")renderEvidence();
  if(tab==="contract")renderClauses();
@@ -751,10 +751,11 @@ async function readTable(f){if(!/\.xlsx$/i.test(f.name))return parseCSV((await f
   row[col<0?row.length:col]=t==="s"?ss[+v]??"":t==="inlineStr"?[...c.getElementsByTagName("t")].map(x=>x.textContent).join(""):(!t&&v!==""&&isFinite(v)?String(parseFloat((+v).toPrecision(12))):v)});rows.push(Array.from(row,x=>x??""))});
  return rows.filter(r=>r.some(v=>String(v).trim()))}
 function regFor(){const ref=normRef(S.meta.contract),v=String(S.meta.vendor||"").toLowerCase().trim();if(!ref&&!v)return[];
- const byRef=ref?REG.filter(r=>normRef(r.ref)===ref):[];return byRef.length?byRef:(!ref&&v?REG.filter(r=>String(r.vendor).toLowerCase().trim()===v):[])}
-async function loadFromReg(manual){const rows=regFor();if(!rows.length){if(manual)toast(REG.length?"No PCRs in the register for this contract.":"Import a PCR register in Settings first.");return}
+ if(ref)return REG.filter(r=>normRef(r.ref)===ref);if(VEND.some(r=>r.vendor===S.meta.vendor))return[];return REG.filter(r=>String(r.vendor).toLowerCase().trim()===v)}
+async function loadFromReg(manual){const rows=regFor();if(!rows.length){if(!manual&&S.prevAuto){S.prev=[];S.prevKey="";persist()}if(manual)toast(REG.length?"No PCRs in the register for this contract.":"Import a PCR register in Settings first.");return}
+ if(!manual&&S.prevAuto&&S.prevKey!==normRef(S.meta.contract)){S.prev=[]}
  if(S.prev.some(p=>p.pcr||p.title||n(p.value))){if(!manual)return;if(!await ask(`Replace the ${S.prev.length} previous PCR(s) on this tab with ${rows.length} from the register?`))return}
- S.prev=rows.filter(r=>normRef(r.pcr)!==normRef(S.meta.pcrNo)).map(r=>({id:uid(),pcr:r.pcr,memo:r.memo,title:r.title,value:r.value,status:r.status,raw:r.raw||"",note:r.note||""}));persist();if(tab==="impact")renderTab();toast(`${S.prev.length} previous PCR(s) loaded from the register`)}
+ S.prev=rows.filter(r=>normRef(r.pcr)!==normRef(S.meta.pcrNo)).map(r=>({id:uid(),pcr:r.pcr,memo:r.memo,title:r.title,value:r.value,status:r.status,raw:r.raw||"",note:r.note||""}));S.prevAuto=true;S.prevKey=normRef(S.meta.contract);persist();if(tab==="impact")renderTab();toast(`${S.prev.length} previous PCR(s) loaded from the register`)}
 function money(x){const o=String(x??"").trim();if(!o)return{v:""};if(/^(tba|tbc|tbd|n\/?a)$/i.test(o))return{v:"",note:o};
  if(/eur|euro|usd|gbp|aed|\$|€|£/i.test(o))return{v:"",note:o};
  const neg=/\(\s*[\d.,]/.test(o)||/-\s*\d/.test(o);let m=o.match(/(\d[\d.,]*)\s*m\b/i),v;
@@ -785,10 +786,10 @@ document.addEventListener("input",e=>{const el=e.target;
  if(el.dataset.lib!==undefined){LIB[+el.dataset.lib][el.dataset.k]=el.value;saveLib();return}
  if(el.dataset.l){const L=el.dataset.l,i=+el.dataset.i,k=el.dataset.k;get(L)[i][k]=el.value;persist();
   if(L==="costs"){const c=S.costs[i];document.getElementById("amt"+i).textContent=fmt(qtyOf(c,S.meta)*n(c.rate));const q=document.getElementById("q"+i);if(q)q.value=fmt(qtyOf(c,S.meta));document.getElementById("var"+i).innerHTML=varFlag(variance(c));renderTotals()}
-  if(L.startsWith("sumTables"))renderSumCheck();if(L==="prev")renderPanel();if(L==="delays")delaySum();
+  if(L.startsWith("sumTables"))renderSumCheck();if(L==="prev"){S.prevAuto=false;renderPanel()}if(L==="delays")delaySum();
   if(L==="evidence"&&e.type!=="input")renderEvidence()}});
 document.addEventListener("change",e=>{const el=e.target;if(el.dataset.l==="evidence"&&/use|app|group/.test(el.dataset.k)){if(el.dataset.k==="app")S.evidence[+el.dataset.i].app=n(el.value)||1;persist();renderEvidence()}});
-function addRow(L){S[L].push({id:uid()});persist();renderTab();renderNav()}
+function addRow(L){if(L==="prev")S.prevAuto=false;S[L].push({id:uid()});persist();renderTab();renderNav()}
 async function delRow(L,i){if(L==="evidence"&&!await ask("Remove this screenshot?"))return;const id=S[L][i].id;S[L].splice(i,1);if(L==="evidence")[...S.clauses,...S.costs].forEach(r=>{if(r.ev===id)r.ev=""});persist();renderTab();renderNav()}
 
 /* vendors */
