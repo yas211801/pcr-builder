@@ -103,7 +103,6 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
   <div class="grid">
    <div><label>Approved PCRs to date (net, excl. VAT)</label><input type="number" data-p="log.prevCumulative"></div>
    <div><label>Change budget / contingency available</label><input type="number" data-p="log.budget"></div>
-   <div><label>Number of PCRs approved to date</label><input type="number" data-p="log.count"></div>
   </div>
  </div>
 </section>
@@ -374,7 +373,7 @@ function docHTML(withImages=true){const M=S.meta,T=S.text,{groups,map}=appendix(
   const tr=(l,v,b)=>`<tr><td colspan="4" class="r">${b?"<b>":""}${l}${b?"</b>":""}</td><td class="r">${b?"<b>":""}${fmt(v)}${b?"</b>":""}</td><td colspan="2"></td></tr>`;
   h+=tr("Direct cost",t.sub)+(n(M.ohp)?tr(`Overheads &amp; profit ${n(M.ohp)}%${M.ohpBasis?" ("+esc(M.ohpBasis)+")":""}`,t.ohp):"")+(n(M.contPct)?tr(`Contingency ${n(M.contPct)}%`,t.cont):"")+tr("Net PCR value",t.net,1)+tr(`VAT ${n(M.vat)}%`,t.vat)+tr("Total including VAT",t.total,1)+`</table>`;
   const bl=S.costs.filter(c=>variance(c)!==null);if(bl.length)h+=`<b>Benchmarking</b><table><tr><th>Item</th><th class="r">Proposed rate</th><th class="r">Benchmark 1</th><th class="r">Benchmark 2</th><th class="r">Variance</th></tr>${bl.map(c=>`<tr><td>${esc(c.item)}</td><td class="r">${fmt(c.rate)}</td><td class="r">${c.b1?fmt(c.b1):"—"}</td><td class="r">${c.b2?fmt(c.b2):"—"}</td><td class="r">${variance(c).toFixed(1)}%</td></tr>`).join("")}</table>`;
-  if(S.log.prevCumulative||S.log.budget)h+=`<p>Approved PCRs to date${S.log.count?` (${esc(S.log.count)})`:""}: ${cur} ${fmt(S.log.prevCumulative)}. Cumulative including this PCR: ${cur} ${fmt(t.cum)}.${t.remaining!==null?` Remaining change budget: ${cur} ${fmt(t.remaining)}.`:""}</p>`}else h+=para("");
+  if(S.log.prevCumulative||S.log.budget)h+=`<p>Approved PCRs to date: ${cur} ${fmt(S.log.prevCumulative)}. Cumulative including this PCR: ${cur} ${fmt(t.cum)}.${t.remaining!==null?` Remaining change budget: ${cur} ${fmt(t.remaining)}.`:""}</p>`}else h+=para("");
  h+=`<h2>7. Time impact</h2><p>Critical path: ${esc(S.time.critical)}. Extension of time: ${S.time.eotDays?esc(S.time.eotDays)+" days":"none claimed"}.${S.time.progRef?" Programme: "+esc(S.time.progRef)+".":""}</p>${S.time.activities?para(S.time.activities):""}
  <h2>8. Other impacts, alternatives and risk</h2><b>Alternatives considered</b>${para(T.alternatives)}<b>Impact if not approved</b>${para(T.notApproved)}<b>Other impacts</b>${para(T.otherImpacts)}<b>Risks and mitigation</b>${para(T.risks)}
  <h2>9. Assumptions and exclusions</h2><b>Assumptions</b>${para(T.assumptions)}<b>Exclusions</b>${para(T.exclusions)}
