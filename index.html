@@ -55,6 +55,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 .totals .big{font-weight:700;font-size:15px;border-top:1px solid var(--line);padding-top:6px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:760px){.two{grid-template-columns:1fr}.ev{grid-template-columns:1fr}}
+.combo{position:relative}.menu{display:none;position:absolute;left:0;right:0;top:100%;z-index:5;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.12);max-height:280px;overflow:auto;margin-top:2px}.menu .opt{padding:8px 10px;cursor:pointer}.menu .opt span{color:var(--muted);font-size:12px}.menu .opt:hover,.menu .opt.on{background:var(--accent2)}.menu .none{padding:8px 10px;color:var(--muted)}
 #zoom{position:fixed;inset:0;background:rgba(10,15,20,.85);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
 #zoom img{max-width:94vw;max-height:94vh;background:#fff}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px;display:none;z-index:10}
@@ -95,7 +96,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 <main>
 
 <section class="tab" id="tab-details">
- <div class="card"><h2>PCR details</h2><p class="hint">The basics that appear in the PCR header. Start typing a vendor to search the list; its contract reference fills in automatically.</p><div class="grid" id="metaGrid"></div></div>
+ <div class="card"><h2>PCR details</h2><p class="hint">The basics that appear in the PCR header. Choose a vendor from the list or type to search. The contract ref list then shows only that vendor's contracts.</p><div class="grid" id="metaGrid"></div></div>
  <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (Excel saved as CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. One row per contract, so a vendor with two contracts has two rows.</p>
   <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".csv,.txt" hidden onchange="importVendors(this)"></div></div>
  <div class="card"><h2>Notice and time-bar check</h2><p class="hint">Enter when the event happened and when you gave notice. The tool flags it if notice is late or still outstanding (FIDIC 2017 Sub-Cl. 20.2 uses 28 days; check your contract).</p>
@@ -231,8 +232,10 @@ function renderNav(){const {map}=appendix();const counts={evidence:S.evidence.le
  document.getElementById("nav").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${counts[k]?` <span class="n">${counts[k]}</span>`:""}</button>`).join("")}
 function go(k){tab=k;document.querySelectorAll(".tab").forEach(s=>s.style.display=s.id==="tab-"+k?"block":"none");renderNav();renderTab();window.scrollTo(0,0)}
 function field(p,label,type,opts,ph){const v=get(p)??"";
- if(p==="meta.vendor"){const names=[...new Set(VEND.map(r=>r.vendor))].sort();return `<div><label>${label}</label><input data-p="meta.vendor" list="vendorList" value="${esc(v)}" placeholder="${VEND.length?"Type to search":"Import the vendor list below"}" autocomplete="off"><datalist id="vendorList">${names.map(x=>`<option value="${esc(x)}">`).join("")}</datalist></div>`}
- if(p==="meta.contract"){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);if(cs.length>1)return `<div><label>${label} (${cs.length} contracts)</label><select data-p="meta.contract"><option value="">Select contract…</option>${cs.map(r=>`<option value="${esc(r.ref)}"${r.ref===v?" selected":""}>${esc(r.ref)}${r.scope?" · "+esc(r.scope):""}</option>`).join("")}</select></div>`}
+ if(p==="meta.vendor")return `<div class="combo"><label>${label}</label><input data-p="meta.vendor" id="vendBox" value="${esc(v)}" placeholder="${VEND.length?"Click to choose or type to search":"Import the vendor list below"}" autocomplete="off" role="combobox" aria-expanded="false"><div class="menu" id="vendMenu" role="listbox"></div></div>`;
+ if(p==="meta.contract"&&VEND.length){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);
+  if(!S.meta.vendor)return `<div><label>${label}</label><select disabled><option>Select a vendor first</option></select></div>`;
+  if(cs.length)return `<div><label>${label}${cs.length>1?` (${cs.length} contracts)`:""}</label><select data-p="meta.contract">${cs.length>1?`<option value="">Select contract ref…</option>`:""}${cs.map(r=>`<option value="${esc(r.ref)}"${r.ref===v?" selected":""}>${esc(r.ref)}${r.scope?" · "+esc(r.scope):""}</option>`).join("")}</select></div>`}
  if(type==="sel")return `<div><label>${label}</label><select data-p="${p}">${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select></div>`;
  if(type==="ta")return `<div><label>${label}</label><textarea data-p="${p}" placeholder="${esc(ph||"")}">${esc(v)}</textarea></div>`;
  return `<div><label>${label}</label><input type="${type||"text"}" data-p="${p}" value="${esc(v)}"></div>`}
@@ -281,7 +284,7 @@ function renderLib(){document.getElementById("libBody").innerHTML=LIB.map((r,i)=
 
 /* editing */
 document.addEventListener("input",e=>{const el=e.target;
- if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"||(p==="meta.contract"&&el.tagName==="SELECT"))vendorPicked(p);if(p.startsWith("notice"))renderNotice();if(p.startsWith("meta.")||p.startsWith("log."))tab==="costs"&&renderTotals();return}
+ if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"){vAll=false;vendMenu(true)}if(p==="meta.contract"&&el.tagName==="SELECT")vendorPicked(p);if(p.startsWith("notice"))renderNotice();if(p.startsWith("meta.")||p.startsWith("log."))tab==="costs"&&renderTotals();return}
  if(el.dataset.lib!==undefined){LIB[+el.dataset.lib][el.dataset.k]=el.value;saveLib();return}
  if(el.dataset.l){const L=el.dataset.l,i=+el.dataset.i,k=el.dataset.k;S[L][i][k]=el.value;persist();
   if(L==="costs"){const c=S.costs[i];document.getElementById("amt"+i).textContent=fmt(n(c.qty)*n(c.rate));document.getElementById("var"+i).innerHTML=varFlag(variance(c));renderTotals()}
@@ -299,11 +302,25 @@ document.addEventListener("paste",e=>{if(tab!=="evidence")return;const fs=[...(e
 const drop=document.getElementById("drop");["dragover","dragenter"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("hot")}));["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("hot")}));drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
 
 /* vendors */
+let vIdx=-1,vAll=false;
+function vendMenu(show){const m=document.getElementById("vendMenu"),b=document.getElementById("vendBox");if(!m)return;
+ if(!show||!VEND.length){m.style.display="none";b.setAttribute("aria-expanded","false");return}
+ const q=vAll?"":b.value.trim().toLowerCase(),names=[...new Set(VEND.map(r=>r.vendor))].sort((a,c)=>a.localeCompare(c)).filter(x=>x.toLowerCase().includes(q));
+ m._names=names;vIdx=Math.min(vIdx,names.length-1);
+ m.innerHTML=names.length?names.map((x,i)=>{const k=VEND.filter(r=>r.vendor===x).length;return `<div class="opt${i===vIdx?" on":""}" data-i="${i}" role="option">${esc(x)}${k>1?` <span>${k} contracts</span>`:""}</div>`}).join(""):`<div class="none">No vendor matches "${esc(b.value)}"</div>`;
+ m.style.display="block";b.setAttribute("aria-expanded","true");m.querySelector(".on")?.scrollIntoView({block:"nearest"})}
+function chooseVendor(name){S.meta.vendor=name;vIdx=-1;vendorPicked("meta.vendor")}
+document.addEventListener("focusin",e=>{if(e.target.id==="vendBox"){vIdx=-1;vAll=true;e.target.select();vendMenu(true)}});
+document.addEventListener("mousedown",e=>{const o=e.target.closest("#vendMenu .opt");if(o){e.preventDefault();chooseVendor(document.getElementById("vendMenu")._names[+o.dataset.i])}else if(!e.target.closest(".combo"))vendMenu(false)});
+document.addEventListener("keydown",e=>{if(e.target.id!=="vendBox")return;const m=document.getElementById("vendMenu"),n=(m._names||[]).length;
+ if(e.key==="ArrowDown"){e.preventDefault();vIdx=Math.min(vIdx+1,n-1);vendMenu(true)}else if(e.key==="ArrowUp"){e.preventDefault();vIdx=Math.max(vIdx-1,0);vendMenu(true)}
+ else if(e.key==="Enter"&&n){e.preventDefault();chooseVendor(m._names[Math.max(vIdx,0)])}else if(e.key==="Escape")vendMenu(false)});
+document.addEventListener("focusout",e=>{if(e.target.id==="vendBox")setTimeout(()=>{if(document.activeElement?.id==="vendBox")return;vendMenu(false);const ex=[...new Set(VEND.map(r=>r.vendor))].find(x=>x.toLowerCase()===S.meta.vendor?.trim().toLowerCase());if(ex&&ex!==S.meta.vendor)chooseVendor(ex);else if(VEND.length)renderTab()},120)});
 function vendorPicked(p){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);let c=null;
- if(p==="meta.vendor"){if(!cs.length)return;if(cs.length===1)c=cs[0];else{if(!cs.some(r=>r.ref===S.meta.contract))S.meta.contract=""}}
+ if(p==="meta.vendor"){if(!cs.length)return;if(cs.length===1)c=cs[0];else if(!cs.some(r=>r.ref===S.meta.contract)){S.meta.contract="";S.meta.scope=""}}
  else c=cs.find(r=>r.ref===S.meta.contract);
- if(c){S.meta.contract=c.ref;if(c.scope)S.meta.scope=c.scope;if(c.value)S.log.origValue=c.value}
- persist();const f=document.activeElement?.dataset?.p;renderTab();if(f==="meta.vendor"){const i=document.querySelector('[data-p="meta.vendor"]');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+ if(c){S.meta.contract=c.ref;S.meta.scope=c.scope||"";if(c.value)S.log.origValue=c.value}
+ persist();renderTab();
  if(p==="meta.vendor"&&cs.length>1)toast(`${S.meta.vendor} has ${cs.length} contracts. Select one.`)}
 function parseCSV(t){const rows=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","||c===";"||c==="\t"){r.push(f);f=""}else if(c==="\n"){r.push(f);rows.push(r);r=[];f=""}else if(c!=="\r")f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
 function importVendors(inp){const f=inp.files[0];inp.value="";if(!f)return;f.text().then(t=>{const rows=parseCSV(t.replace(/^\ufeff/,""));if(!rows.length)return toast("The file is empty.");
