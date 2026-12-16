@@ -248,6 +248,7 @@ var PCR = (function () {
   function instrument(S) { var M = S.meta || {}; var t = M.instrument === "Other" ? String(M.instrumentOther || "").trim() : (M.instrument || "Variation Order"); return t || "Variation Order"; }
   function art(t) { return /^[aeiou]/i.test(t) ? "an" : "a"; }
   function purposeLine(S) { var t = instrument(S); return "The purpose of this PCR is to obtain approval to issue " + art(t) + " " + t + " for the following:"; }
+  function scopeItems(S) { return String((S.text || {}).contractScope || "").replace(/^\s*the\s+(current\s+)?contract\s+scope\s+include[s]?\s*:?/i, "").split(/\n+/).map(function (x) { return x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim(); }).filter(Boolean); }
   function changeItems(S) { return String(S.text.changeItems || "").split(/\n+/).map(function (x) { return x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim(); }).filter(Boolean); }
   function costSummaryText(S, C) {
     var cur = S.meta.currency || "SAR";
@@ -322,7 +323,10 @@ var PCR = (function () {
     /* 2 Summary */
     s = pres.addSlide(); header(s, M.title || "", true); page(s);
     section(s, "Contract Scope", 0.32, 0.98, 3.85, "Original/Current Scope");
-    var cs = plainParas(X.contractScope); txt(s, cs.join("\n"), { x: 0.32, y: 1.28, w: 3.85, h: 0.75, fontSize: fit(cs.map(function (p) { return { length: p.length }; }), 3.85, 0.75, 11, 7), color: NAVY, valign: "top" });
+    var sItems = scopeItems(S), csRuns = [{ text: "The current contract scope includes:", options: { breakLine: sItems.length > 0 } }];
+    if (sItems.length) csRuns.push({ text: " ", options: { breakLine: true, fontSize: 4 } });
+    sItems.forEach(function (t, i) { csRuns.push({ text: t, options: { bullet: { type: "number", indent: 14 }, breakLine: i < sItems.length - 1 } }); });
+    txt(s, csRuns, { x: 0.32, y: 1.28, w: 3.85, h: 0.75, fontSize: fit([{ length: 40 }].concat(sItems.map(function (t) { return { length: t.length + 6 }; })), 3.85, 0.72, 11, 7), color: NAVY, valign: "top" });
     section(s, "Change Description", 4.38, 0.98, 3.85, "Proposed Change");
     var items = changeItems(S), cdRuns = [{ text: purposeLine(S), options: { breakLine: true } }, { text: " ", options: { breakLine: true, fontSize: 4 } }]
       .concat(items.map(function (t, i) { return { text: t, options: { bullet: { type: "number", indent: 14 }, breakLine: i < items.length - 1 } }; }));
@@ -611,7 +615,7 @@ var PCR = (function () {
       });
     });
   }
-  return { purposeLine: purposeLine, instrument: instrument, finalize: finalize, calc: calc, buildDeck: buildDeck, fmt: fmt, fmtAcc: fmtAcc, n: n, r2: r2, pd: pd, fD: fD, fL: fL, days: days, pad: pad, appendixGroups: appendixGroups, refOf: refOf, changeItems: changeItems, costSummaryText: costSummaryText, qtyOf: qtyOf };
+  return { scopeItems: scopeItems, purposeLine: purposeLine, instrument: instrument, finalize: finalize, calc: calc, buildDeck: buildDeck, fmt: fmt, fmtAcc: fmtAcc, n: n, r2: r2, pd: pd, fD: fD, fL: fL, days: days, pad: pad, appendixGroups: appendixGroups, refOf: refOf, changeItems: changeItems, costSummaryText: costSummaryText, qtyOf: qtyOf };
 })();
 if (typeof module !== "undefined") module.exports = PCR;
 </script>
@@ -627,7 +631,7 @@ const F={
  approval:[["imp.approvalBody","Required approval by (e.g. MC)"],["imp.vendorRole","Vendor role","sel",["Consultant","Contractor","Supplier","Vendor"]],["meta.priceBasis","Price basis","sel",["Lump sum","Not-to-Exceed (NTE)"]]],
  contract:[["imp.contractStart","Contract start date","date"],["imp.actualStart","Actual start date","date"],["imp.origCompletion","Original contract completion","date"],["imp.revisedCompletion","Current completion (after awarded EOTs)","date"],["imp.origValue","Original contract value","number"]],
  funding:[["imp.cashImpact","Impact on current year cash forecast","sel",YN],["imp.atf","ATF memo required","sel",YN],["imp.sap","SAP budget"],["imp.funding","Funding request","sel",["Budget Available","Contingency Drawdown","Budget Transfer","Funding Required"]]],
- sum1:[["text.contractScope","Contract scope (original / current): fills in from the PCR register when you pick the contract","ta","The Current Contract Scope include:\n\n1. ..."],["text.changeItems","Change description: one item per line","ta","Deliverable Extension of Time – Exit 10"]],
+ sum1:[["text.contractScope","Contract scope: one item per line. The slide starts with “The current contract scope includes:” and numbers these. Fills in from the PCR register when you pick the contract.","ta","Traffic Design and Peer review including portfolio analysis report"],["text.changeItems","Change description: one item per line","ta","Deliverable Extension of Time – Exit 10"]],
  just:[["text.justification","Change justification (why is it changing and why was it not tendered?)","ta","",260]],
  comm:[["text.commercialSummary","Commercial evaluation summary","ta","Who reviewed the effort, which rates were used, the total (incl./excl. WHT), lump sum or not-to-exceed (NTE), and why benchmarking was or wasn't applied.",110]],
  scope:[["text.scopeRelated","Current contract scope related to this change","ta","The current contract scope related to this change is ...\n- Phase 1 ...\n- Phase 2 ..."],["text.scopeChange","Change description detail (scope additions / omissions)","ta","No change in scope."]],
@@ -785,7 +789,7 @@ function scopeFor(){const ref=normRef(S.meta.contract);if(!ref)return"";const r=
 function autoScope(){const sc=scopeFor();if(!sc){if(S.text.scopeAuto){S.text.contractScope="";S.text.scopeAuto=false}return}
  const key=normRef(S.meta.contract);
  if(!S.meta.scope||S.meta.scopeAuto!==false||S.meta.scopeKey!==key){S.meta.scope=sc;S.meta.scopeAuto=true}
- if(!(S.text.contractScope||"").trim()||S.text.scopeAuto||S.text.scopeKey!==key){S.text.contractScope="The Current Contract Scope include:\n\n1. "+sc;S.text.scopeAuto=true}}
+ if(!(S.text.contractScope||"").trim()||S.text.scopeAuto||S.text.scopeKey!==key){S.text.contractScope=sc;S.text.scopeAuto=true}}
 const normRef=x=>{const t=String(x||"").toLowerCase().replace(/\s+/g,"").replace(/(\d)[a-z]+$/,"$1");const p=t.split(".");return p.map((s,i)=>i&&/^\d+$/.test(s)?(s.replace(/^0+|0+$/g,"")||"0"):s).join(".")};
 /* read .xlsx (first sheet) or .csv into rows */
 async function readTable(f){if(!/\.xlsx$/i.test(f.name))return parseCSV((await f.text()).replace(/^﻿/,""));
