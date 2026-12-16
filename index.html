@@ -310,7 +310,7 @@ function importVendors(inp){const f=inp.files[0];inp.value="";if(!f)return;f.tex
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=re=>h.findIndex(x=>re.test(x));
  const vi=col(/vendor|supplier|consultant|contractor/),ci=col(/contract|ref/),si=col(/scope|title|description/),oi=col(/value|amount/);
  if(vi<0||ci<0)return toast("Need columns named Vendor and Contract Ref.");
- const list=rows.slice(1).map(r=>({vendor:(r[vi]||"").trim(),ref:(r[ci]||"").trim(),scope:si>=0?(r[si]||"").trim():"",value:oi>=0?(r[oi]||"").replace(/[^\d.-]/g,""):""})).filter(r=>r.vendor&&r.ref);
+ const list=rows.slice(1).flatMap(r=>(r[ci]||"").split(",").map(x=>x.trim()).filter(x=>x&&x!=="-").map(ref=>({vendor:(r[vi]||"").replace(/\s+/g," ").trim(),ref,scope:si>=0?(r[si]||"").trim():"",value:oi>=0?(r[oi]||"").replace(/[^\d.-]/g,""):""}))).filter(r=>r.vendor);
  const key=r=>r.vendor+"|"+r.ref,m=new Map(VEND.map(r=>[key(r),r]));list.forEach(r=>m.set(key(r),r));VEND=[...m.values()];saveVendors();renderTab();
  toast(`${list.length} contract(s) imported for ${new Set(list.map(r=>r.vendor)).size} vendor(s)`)})}
 function saveVendors(){try{localStorage.setItem("pcr_vendors",JSON.stringify(VEND))}catch(e){}}
