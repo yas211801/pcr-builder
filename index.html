@@ -114,7 +114,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 <section class="tab" id="tab-evidence">
   <div class="card">
   <h2>Evidence and appendices</h2>
-  <p class="hint">Add an appendix for each piece of evidence (e.g. Project Manager Instruction), then paste (Ctrl+V), drop or choose screenshots straight into it. Several screenshots in one appendix become pages (1/3), (2/3)... Screenshots for other slides (rate evidence, scope, approval route, budget) go in the box below.</p>
+  <p class="hint">Add an appendix for each piece of evidence (e.g. Project Manager Instruction), then paste (Ctrl+V), drop or choose screenshots straight into it. Add as many screenshots as you need: each gets its own slide, numbered (1/3), (2/3)..., or choose two per slide. Screenshots for other slides (rate evidence, scope, approval route, budget) go in the box below.</p>
   <div class="row"><button class="pri" onclick="addAppendix()">+ Add appendix</button><span class="sub2" id="pasteInfo"></span></div>
   <datalist id="appTitles"><option>Approved Aconex Workflow</option><option>Previous awarded EOTs</option><option>Project Manager Instruction</option><option>Vendor's Letter for Additional Cost</option><option>Contract Amendment Programme</option><option>Project Team's alignment</option><option>Correspondence</option><option>Contract Clauses</option><option>Quotation</option></datalist>
  </div>
@@ -237,7 +237,7 @@ var PCR = (function () {
   function appendixGroups(S) {
     var ev = (S.evidence || []).filter(function (e) { return (e.use || "appendix") === "appendix"; });
     var nums = []; ev.forEach(function (e) { var k = n(e.app) || 1; if (nums.indexOf(k) < 0) nums.push(k); }); nums.sort(function (a, b) { return a - b; });
-    return nums.map(function (k) { var items = ev.filter(function (e) { return (n(e.app) || 1) === k; }); var A = (S.appendices || []).find(function (x) { return n(x.no) === k; }); return { no: k, title: (A && A.title) || (items.find(function (e) { return e.group; }) || {}).group || "Supporting Evidence", items: items }; });
+    return nums.map(function (k) { var items = ev.filter(function (e) { return (n(e.app) || 1) === k; }); var A = (S.appendices || []).find(function (x) { return n(x.no) === k; }); return { no: k, per: (A && n(A.perSlide) === 2) ? 2 : 1, title: (A && A.title) || (items.find(function (e) { return e.group; }) || {}).group || "Supporting Evidence", items: items }; });
   }
   function refOf(S, e) {
     var u = e.use || "appendix";
@@ -411,7 +411,7 @@ var PCR = (function () {
 
     /* 5 Scope */
     s = pres.addSlide(); header(s, "SCOPE OF SERVICES DETAIL"); page(s);
-    var scImg = (S.evidence || []).find(function (e) { return e.use === "scope"; });
+    var scAll = (S.evidence || []).filter(function (e) { return e.use === "scope"; }), scImg = scAll[0];
     section(s, "Current Contract Scope Related to This Change", 0.58, 1.0, 12.15);
     var sr = String(X.scopeRelated || "").split(/\n/), first = [], bl = [];
     sr.forEach(function (l) { (/^\s*[-•*]/.test(l) ? bl : (bl.length ? bl : first)).push(l); });
@@ -421,6 +421,10 @@ var PCR = (function () {
     if (scImg) img(s, scImg, { x: 7.6, y: 1.65, w: 5.2, h: 3.25 });
     section(s, "Change Description Detail (Scope Additions / Omissions)", 0.47, 5.13, 12.15);
     txt(s, X.scopeChange || "No change in scope.", { x: 0.47, y: 5.48, w: 12.15, h: 2.8, fontSize: 11, color: NAVY, valign: "top" });
+    for (var si2 = 1; si2 < scAll.length; si2 += 2) {
+      s = pres.addSlide(); header(s, "SCOPE OF SERVICES DETAIL"); page(s); section(s, "Current Contract Scope Related to This Change (continued)", 0.58, 1.0, 12.15);
+      var pr2 = scAll.slice(si2, si2 + 2); pr2.forEach(function (e, k) { img(s, e, pr2.length === 1 ? { x: 0.6, y: 1.5, w: 12.1, h: 6.8 } : { x: k ? 6.85 : 0.45, y: 1.5, w: 6.0, h: 6.8 }); });
+    }
 
     /* 6 Commercial */
     s = pres.addSlide(); header(s, "COMMERCIAL EVALUATION DETAIL"); page(s);
@@ -554,10 +558,10 @@ var PCR = (function () {
     }
 
     /* 11 Budget reconciliation */
-    var bud = String(S.budget || "").trim(), budImg = (S.evidence || []).find(function (e) { return e.use === "budget"; });
-    if (bud || budImg) {
+    var bud = String(S.budget || "").trim(), budImgs = (S.evidence || []).filter(function (e) { return e.use === "budget"; });
+    if (bud) {
       s = pres.addSlide(); header(s, "BUDGET RECONCILIATION"); page(s);
-      if (bud) {
+      {
         var br = bud.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) { return l.split("\t"); }), nc2 = Math.max.apply(null, br.map(function (r) { return r.length; }));
         var bw = [2.65].concat(Array(nc2 - 1).fill((12.4 - 2.65) / Math.max(1, nc2 - 1)));
         var tb2 = br.map(function (r, ri) {
@@ -567,8 +571,9 @@ var PCR = (function () {
           });
         });
         s.addTable(tb2, { x: 0.43, y: 1.22, w: 12.4, colW: bw, rowH: [0.46].concat(Array(br.length - 1).fill(Math.min(0.205, 6.6 / Math.max(1, br.length - 1)))), fontFace: F, fontSize: br.length > 32 ? 8 : 9.5, margin: [1, 3, 1, 3], border: { type: "solid", color: "BFBFBF", pt: 0.5 } });
-      } else img(s, budImg, { x: 0.4, y: 1.2, w: 12.5, h: 7.1 });
+      }
     }
+    budImgs.forEach(function (e) { s = pres.addSlide(); header(s, "BUDGET RECONCILIATION"); page(s); img(s, e, { x: 0.4, y: 1.2, w: 12.5, h: 7.1 }); });
 
     /* 12 Contract change summary */
     s = pres.addSlide(); header(s, "CONTRACT CHANGE SUMMARY"); page(s);
@@ -590,15 +595,19 @@ var PCR = (function () {
     s.addTable(ctab, { x: 0.6, y: 1.82, w: 12.15, colW: [1.95, 0.73, 3.1, 1.27, 1.35, 1.3, 1.15, 1.3], rowH: [0.6, 1.1].concat(Array(crow.length + 1).fill(0.4)), fontFace: F, fontSize: 11, margin: [1, 4, 1, 4], border: { type: "solid", color: "000000", pt: 1 } });
 
     /* 13 Approval route */
-    var route = (S.evidence || []).find(function (e) { return e.use === "route"; }) || SET.route;
-    if (route) { s = pres.addSlide(); header(s, "PCR APPROVAL ROUTE"); page(s); img(s, route, { x: 0.33, y: 1.15, w: 12.8, h: 6.9, top: true }); }
+    var routes = (S.evidence || []).filter(function (e) { return e.use === "route"; }); if (!routes.length && SET.route) routes = [SET.route];
+    routes.forEach(function (route) { s = pres.addSlide(); header(s, "PCR APPROVAL ROUTE"); page(s); img(s, route, { x: 0.33, y: 1.15, w: 12.8, h: 6.9, top: true }); });
 
     /* Appendices */
     appendixGroups(S).forEach(function (g) {
-      g.items.forEach(function (e, i) {
-        s = pres.addSlide(); header(s, "Appendix " + pad(g.no) + " – " + g.title + (g.items.length > 1 ? " (" + (i + 1) + "/" + g.items.length + ")" : "")); page(s);
-        var top = 1.15; if (e.caption) { txt(s, e.caption, { x: 0.55, y: 1.12, w: 12, h: 0.25, fontSize: 10.5, bold: true, color: NAVY }); top = 1.5; }
-        img(s, e, { x: 0.45, y: top, w: 12.4, h: 8.3 - top }, false);
+      var sl = []; for (var gi = 0; gi < g.items.length; gi += g.per) sl.push(g.items.slice(gi, gi + g.per));
+      sl.forEach(function (grp, i) {
+        s = pres.addSlide(); header(s, "Appendix " + pad(g.no) + " – " + g.title + (sl.length > 1 ? " (" + (i + 1) + "/" + sl.length + ")" : "")); page(s);
+        var cw = grp.length > 1 ? 6.05 : 12.4;
+        grp.forEach(function (e, k) {
+          var x0 = 0.45 + k * (cw + 0.3), top = 1.15; if (e.caption) { txt(s, e.caption, { x: x0 + 0.1, y: 1.12, w: cw - 0.1, h: 0.25, fontSize: 10.5, bold: true, color: NAVY }); top = 1.5; }
+          img(s, e, { x: x0, y: top, w: cw, h: 8.3 - top, top: grp.length > 1 }, false);
+        });
       });
     });
 
@@ -726,7 +735,7 @@ async function delAppendix(k){const it=S.evidence.filter(e=>e.use==="appendix"&&
 function moveAppendix(k,d){const L=apps(),i=L.findIndex(a=>n(a.no)===k),j=i+d;if(j<0||j>=L.length)return;const A=L[i],B=L[j],ka=n(A.no),kb=n(B.no);
  S.evidence.forEach(e=>{if(e.use!=="appendix")return;if(n(e.app)===ka)e.app=kb;else if(n(e.app)===kb)e.app=ka});A.no=kb;B.no=ka;persist();renderEvidence()}
 function renumber(){apps().forEach((a,i)=>{const old=n(a.no),nw=i+1;if(old!==nw){S.evidence.forEach(e=>{if(e.use==="appendix"&&n(e.app)===old)e._app=nw});a.no=nw}});S.evidence.forEach(e=>{if(e._app){e.app=e._app;delete e._app}});persist();renderEvidence()}
-function pickFiles(t){setTarget(t);const f=document.getElementById("evFiles");f.onchange=()=>{addFiles(f.files,t);f.value=""};f.click()}
+function pickFiles(t){setTarget(t);const f=document.getElementById("evFiles");f.onchange=()=>{const fs=[...f.files];f.value="";addFiles(fs,t)};f.click()}
 function itemCard(e){const i=S.evidence.indexOf(e);return `<div class="ev"><img src="${e.img}" alt="" onclick="zoom(this.src)"><div>
   <div class="row"><span class="ref">${esc(refOf(S,e))}</span>${cellSel("evidence",i,"use",e.use,USES)}${e.use==="appendix"?`<select data-l="evidence" data-i="${i}" data-k="app" aria-label="Move to appendix">${apps().map(a=>`<option value="${a.no}"${n(a.no)===n(e.app)?" selected":""}>Appendix ${pad(a.no)}${a.title?" – "+esc(a.title):""}</option>`).join("")}</select>`:""}<button class="sm del" onclick="delRow('evidence',${i})">Remove</button></div>
   <div class="grid" style="margin-top:8px"><div><label>Date</label>${cellIn("evidence",i,"date",e.date,{type:"date"})}</div><div><label>Caption on the slide (optional)</label>${cellIn("evidence",i,"caption",e.caption,{ph:"e.g. MEMO 512 awarding EOT 1 to 25-Jan-26"})}</div></div>
@@ -734,8 +743,8 @@ function itemCard(e){const i=S.evidence.indexOf(e);return `<div class="ev"><img 
 function renderEvidence(){const u=document.getElementById("evUse");if(!u.options.length)u.innerHTML=USES.slice(1).map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
  const L=apps();let h=L.map((a,ai)=>{const k=n(a.no),it=S.evidence.filter(e=>e.use==="appendix"&&n(e.app)===k);return `<div class="card" data-target="a${k}">
   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Appendix ${pad(k)}</h2><div class="row"><button class="sm" onclick="moveAppendix(${k},-1)" ${ai?"":"disabled"} aria-label="Move up">↑</button><button class="sm" onclick="moveAppendix(${k},1)" ${ai<L.length-1?"":"disabled"} aria-label="Move down">↓</button><button class="sm del" onclick="delAppendix(${k})">Remove appendix</button></div></div>
-  <div style="margin:8px 0"><label>Appendix title</label><input list="appTitles" data-apptitle="${k}" value="${esc(a.title)}" placeholder="e.g. Project Manager Instruction"></div>
-  <div class="row"><button class="sm" onclick="pickFiles({use:'appendix',app:${k}})">Add screenshots</button><button class="sm" onclick="setTarget({use:'appendix',app:${k}});toast('Now press Ctrl+V to paste into Appendix ${pad(k)}')">Paste here</button><span class="sub2">${it.length} screenshot(s)${it.length?"":" yet. You can also drop images on this card."}</span></div>
+  <div class="grid" style="margin:8px 0"><div style="grid-column:span 2"><label>Appendix title</label><input list="appTitles" data-apptitle="${k}" value="${esc(a.title)}" placeholder="e.g. Project Manager Instruction"></div><div><label>Layout</label><select data-appper="${k}"><option value="1"${n(a.perSlide)===2?"":" selected"}>One screenshot per slide</option><option value="2"${n(a.perSlide)===2?" selected":""}>Two per slide, side by side</option></select></div></div>
+  <div class="row"><button class="sm" onclick="pickFiles({use:'appendix',app:${k}})">Add screenshots</button><button class="sm" onclick="setTarget({use:'appendix',app:${k}});toast('Now press Ctrl+V to paste into Appendix ${pad(k)}')">Paste here</button><span class="sub2">${it.length} screenshot(s)${it.length?` on ${Math.ceil(it.length/(n(a.perSlide)===2?2:1))} slide(s)`:" yet. You can also drop images on this card."}</span></div>
   ${it.map(itemCard).join("")}</div>`}).join("");
  if(!L.length)h=`<div class="card"><p class="hint" style="margin:0">No appendices yet. Press <b>+ Add appendix</b> to start.</p></div>`;
  const gaps=L.some((a,i)=>n(a.no)!==i+1);if(gaps)h=`<div class="card" style="background:var(--warnbg)"><div class="row">The appendix numbers have gaps.<button class="sm" onclick="renumber()">Renumber 01, 02, 03…</button></div></div>`+h;
@@ -751,7 +760,8 @@ document.addEventListener("paste",e=>{if(tab!=="evidence"||/INPUT|TEXTAREA/.test
 document.addEventListener("dragover",e=>{const c=e.target.closest?.("[data-target]");if(c||e.target.id==="drop"){e.preventDefault();(c||e.target).classList.add("hot")}});
 document.addEventListener("dragleave",e=>{const c=e.target.closest?.("[data-target]");if(c)c.classList.remove("hot")});
 document.addEventListener("drop",e=>{const c=e.target.closest?.("[data-target]"),d=e.target.id==="drop";if(!c&&!d)return;e.preventDefault();if(c)c.classList.remove("hot");
- const t=c?(c.dataset.target.startsWith("a")?{use:"appendix",app:n(c.dataset.target.slice(1))}:{use:c.dataset.target}):{use:document.getElementById("evUse").value};addFiles(e.dataTransfer.files,t)});
+ const t=c?(c.dataset.target.startsWith("a")?{use:"appendix",app:n(c.dataset.target.slice(1))}:{use:c.dataset.target}):{use:document.getElementById("evUse").value};addFiles([...e.dataTransfer.files],t)});
+document.addEventListener("change",e=>{const k=e.target.dataset?.appper;if(k===undefined)return;const A=S.appendices.find(a=>n(a.no)===n(k));if(A){A.perSlide=n(e.target.value);persist();renderEvidence()}});
 document.addEventListener("input",e=>{const k=e.target.dataset?.apptitle;if(k===undefined)return;const A=S.appendices.find(a=>n(a.no)===n(k));if(A){A.title=e.target.value;S.evidence.forEach(x=>{if(x.use==="appendix"&&n(x.app)===n(k))x.group=A.title});persist()}});
 function zoom(src){const z=document.getElementById("zoom");z.querySelector("img").src=src;z.style.display="flex"}
 
@@ -999,10 +1009,12 @@ function checks(){const out=[],B=m=>out.push(["b",m]),W=m=>out.push(["w",m]),G=m
  return[...new Map(out.map(o=>[o[1],o])).values()]}
 function renderQA(){const c=checks(),b=c.filter(x=>x[0]==="b").length,w=c.filter(x=>x[0]==="w").length;
  document.getElementById("qa").innerHTML=`<p><b>${b}</b> to fix · <b>${w}</b> to review</p><ul>${c.sort((x,y)=>"bwg".indexOf(x[0])-"bwg".indexOf(y[0])).map(([k,m])=>`<li class="${k}">${esc(m)}</li>`).join("")}</ul>`}
-function renderSlides(){const C=PCR.calc(S),l=[...(SET.cover?["Template cover"]:[]),"Cover","Summary (justification, PCR impact)","DoA approval","Required approval","Scope of services detail","Commercial evaluation detail"];
- if(S.evidence.some(e=>e.use==="rates")||(S.text.rateBasis||"").trim())l.push("Commercial evaluation: rate evidence");l.push("Benchmarking detail","Schedule evaluation detail");
- if(C.cs&&C.rc)l.push("Schedule evaluation: Gantt chart");if(String(S.budget||"").trim()||S.evidence.some(e=>e.use==="budget"))l.push("Budget reconciliation");l.push("Contract change summary");
- if(S.evidence.some(e=>e.use==="route")||SET.route)l.push("PCR approval route");appendixGroups(S).forEach(g=>g.items.forEach((e,i)=>l.push(`Appendix ${pad(g.no)} – ${g.title}${g.items.length>1?` (${i+1}/${g.items.length})`:""}`)));l.push("Thank you");
+function renderSlides(){const C=PCR.calc(S),ev=k=>S.evidence.filter(e=>e.use===k).length,x=(t,k)=>k>1?`${t} (${k} slides)`:t,l=[...(SET.cover?["Template cover"]:[]),"Cover","Summary (justification, PCR impact)","DoA approval","Required approval","Scope of services detail"];
+ if(ev("scope")>1)l.push(x("Scope of services: more fee schedule screenshots",Math.ceil((ev("scope")-1)/2)));l.push("Commercial evaluation detail");
+ if(ev("rates")||(S.text.rateBasis||"").trim())l.push(x("Commercial evaluation: rate evidence",Math.max(1,Math.ceil(ev("rates")/2))));l.push("Benchmarking detail","Schedule evaluation detail");
+ if(C.cs&&C.rc)l.push("Schedule evaluation: Gantt chart");const bs=(String(S.budget||"").trim()?1:0)+ev("budget");if(bs)l.push(x("Budget reconciliation",bs));l.push("Contract change summary");
+ const rt=ev("route")||(SET.route?1:0);if(rt)l.push(x("PCR approval route",rt));
+ appendixGroups(S).forEach(g=>{const k=Math.ceil(g.items.length/g.per);for(let i=0;i<k;i++)l.push(`Appendix ${pad(g.no)} – ${g.title}${k>1?` (${i+1}/${k})`:""}`)});l.push("Thank you");
  document.getElementById("slideList").innerHTML=l.map(x=>`<li>${esc(x)}</li>`).join("")}
 
 /* files */
