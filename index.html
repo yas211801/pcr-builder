@@ -174,10 +174,10 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 </section>
 
 <section class="tab" id="tab-settings">
- <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (Excel saved as CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. Several refs in one cell can be separated by commas.</p>
-  <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".csv,.txt" hidden onchange="importVendors(this)"></div></div>
- <div class="card"><h2>PCR register (previous PCRs, all vendors)</h2><p class="hint">Kept on this computer only. Import a CSV with columns: <b>Vendor, Contract Ref, PCR #, Memo No, PCR Title, Net PCR Value, Status</b> (Executed / Under execution / Pending DoA). When you choose a contract, its previous PCRs fill in on the PCR impact tab.</p>
-  <div class="row"><span id="regCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('regIn').click()">Import PCR register</button><button class="sm" onclick="exportReg()">Export</button><button class="sm del" onclick="clearReg()">Clear</button><input type="file" id="regIn" accept=".csv,.txt" hidden onchange="importReg(this)"></div></div>
+ <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (.xlsx or CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. Several refs in one cell can be separated by commas.</p>
+  <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".xlsx,.csv,.txt" hidden onchange="importVendors(this)"></div></div>
+ <div class="card"><h2>PCR register (previous PCRs, all vendors)</h2><p class="hint">Kept on this computer only. Import your Excel register (.xlsx) or a CSV. It reads columns such as <b>Vendor, Contract No., PCR Reference, Memo No, Change Description / PCR Title, Value, Status</b> (Executed / Under execution / Pending DoA). Values like "SAR (182,897.30)" or "5m SAR" are understood; TBA and other currencies are kept as a note. When you choose a contract, its previous PCRs fill in on the PCR impact tab.</p>
+  <div class="row"><span id="regCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('regIn').click()">Import PCR register</button><button class="sm" onclick="exportReg()">Export</button><button class="sm del" onclick="clearReg()">Clear</button><input type="file" id="regIn" accept=".xlsx,.csv,.txt" hidden onchange="importReg(this)"></div></div>
  <div class="card"><h2>Deck defaults</h2><p class="hint">Saved on this computer and used for every PCR.</p>
   <div class="grid">
    <div><label>Company logo (cover slide)</label><div class="row"><button class="sm" onclick="pickSetImg('logo')">Choose image</button><button class="sm del" onclick="clearSetImg('logo')">Remove</button><span class="sub2" id="st-logo"></span></div></div>
@@ -643,7 +643,7 @@ let VEND=[];try{VEND=JSON.parse(localStorage.getItem("pcr_vendors")||"[]")}catch
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const get=p=>p.split(".").reduce((o,k)=>o?.[k],S);
 function set(p,v){const k=p.split(".");let o=S;k.slice(0,-1).forEach(x=>o=o[x]=o[x]||{});o[k.at(-1)]=v}
-function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2800)}
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",Math.max(2800,m.length*55))}
 let saveH,warned=false;
 function persist(){clearTimeout(saveH);saveH=setTimeout(()=>{try{localStorage.setItem("pcr_draft",JSON.stringify(S))}catch(e){if(!warned){warned=true;toast("Draft too large for auto-save. Use Save PCR file.")}}},400)}
 function saveSet(){try{localStorage.setItem("pcr_settings",JSON.stringify(SET))}catch(e){toast("That image is too large to keep. Try a smaller one.")}}
@@ -740,21 +740,34 @@ function renderAppr(){document.getElementById("apprBody").innerHTML=S.approvals.
 function renderLib(){document.getElementById("libBody").innerHTML=LIB.map((r,i)=>`<tr>${["item","unit","rate","pcr","date","notes"].map(k=>`<td><input ${k==="rate"?'type="number"':k==="date"?'type="date"':""} data-lib="${i}" data-k="${k}" value="${esc(r[k])}"></td>`).join("")}<td><button class="sm del" onclick="LIB.splice(${i},1);saveLib();renderLib()">✕</button></td></tr>`).join("")||`<tr><td colspan="7" class="hint">No rates yet. Add rates from approved PCRs or import the team's library file.</td></tr>`}
 
 /* PCR register */
-const normRef=x=>String(x||"").toLowerCase().replace(/\s+/g,"");
+const normRef=x=>{const t=String(x||"").toLowerCase().replace(/\s+/g,"").replace(/(\d)[a-z]+$/,"$1");const p=t.split(".");return p.map((s,i)=>i&&/^\d+$/.test(s)?(s.replace(/^0+|0+$/g,"")||"0"):s).join(".")};
+/* read .xlsx (first sheet) or .csv into rows */
+async function readTable(f){if(!/\.xlsx$/i.test(f.name))return parseCSV((await f.text()).replace(/^﻿/,""));
+ const z=await JSZip.loadAsync(await f.arrayBuffer()),X=s=>new DOMParser().parseFromString(s,"application/xml");
+ const ss=z.file("xl/sharedStrings.xml")?[...X(await z.file("xl/sharedStrings.xml").async("string")).getElementsByTagName("si")].map(si=>[...si.getElementsByTagName("t")].map(t=>t.textContent).join("")):[];
+ let path="xl/worksheets/sheet1.xml";try{const wb=X(await z.file("xl/workbook.xml").async("string")),rid=wb.getElementsByTagName("sheet")[0].getAttribute("r:id"),rel=[...X(await z.file("xl/_rels/workbook.xml.rels").async("string")).getElementsByTagName("Relationship")].find(r=>r.getAttribute("Id")===rid);if(rel)path="xl/"+rel.getAttribute("Target").replace(/^\/?xl\//,"")}catch(e){}
+ const sh=X(await z.file(path).async("string")),rows=[];
+ [...sh.getElementsByTagName("row")].forEach(r=>{const row=[];[...r.getElementsByTagName("c")].forEach(c=>{const ref=c.getAttribute("r")||"",col=[...ref.replace(/\d+/g,"")].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1,t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0]?.textContent??"";
+  row[col<0?row.length:col]=t==="s"?ss[+v]??"":t==="inlineStr"?[...c.getElementsByTagName("t")].map(x=>x.textContent).join(""):(!t&&v!==""&&isFinite(v)?String(parseFloat((+v).toPrecision(12))):v)});rows.push(Array.from(row,x=>x??""))});
+ return rows.filter(r=>r.some(v=>String(v).trim()))}
 function regFor(){const ref=normRef(S.meta.contract),v=String(S.meta.vendor||"").toLowerCase().trim();if(!ref&&!v)return[];
  const byRef=ref?REG.filter(r=>normRef(r.ref)===ref):[];return byRef.length?byRef:(!ref&&v?REG.filter(r=>String(r.vendor).toLowerCase().trim()===v):[])}
 async function loadFromReg(manual){const rows=regFor();if(!rows.length){if(manual)toast(REG.length?"No PCRs in the register for this contract.":"Import a PCR register in Settings first.");return}
  if(S.prev.some(p=>p.pcr||p.title||n(p.value))){if(!manual)return;if(!await ask(`Replace the ${S.prev.length} previous PCR(s) on this tab with ${rows.length} from the register?`))return}
  S.prev=rows.filter(r=>normRef(r.pcr)!==normRef(S.meta.pcrNo)).map(r=>({id:uid(),pcr:r.pcr,memo:r.memo,title:r.title,value:r.value,status:r.status}));persist();if(tab==="impact")renderTab();toast(`${S.prev.length} previous PCR(s) loaded from the register`)}
-function money(x){let t=String(x||"").trim();const neg=/^\(.*\)$/.test(t)||/^-/.test(t);t=t.replace(/[^\d.]/g,"");const v=parseFloat(t);return isNaN(v)?"":String(neg?-v:v)}
+function money(x){const o=String(x??"").trim();if(!o)return{v:""};if(/^(tba|tbc|tbd|n\/?a)$/i.test(o))return{v:"",note:o};
+ if(/eur|euro|usd|gbp|aed|\$|€|£/i.test(o))return{v:"",note:o};
+ const neg=/\(\s*[\d.,]/.test(o)||/-\s*\d/.test(o);let m=o.match(/(\d[\d.,]*)\s*m\b/i),v;
+ if(m){let d=m[1];d=/^\d+,\d{1,2}$/.test(d)?d.replace(",","."):d.replace(/,/g,"");v=parseFloat(d)*1e6;if(isNaN(v))return{v:"",note:o};return{v:String(neg?-v:v),note:o}}
+ v=parseFloat(o.replace(/\(.*?wht.*?\)/i,"").replace(/[^\d.]/g,""));return isNaN(v)?{v:"",note:o}:{v:String(neg?-v:v)}}
 function normStatus(x){x=String(x||"").toLowerCase();return /pend/.test(x)?"Pending DoA":/under|progress/.test(x)?"Under execution":"Executed"}
-function importReg(inp){const f=inp.files[0];inp.value="";if(!f)return;f.text().then(t=>{const rows=parseCSV(t.replace(/^\ufeff/,""));if(rows.length<2)return toast("The file is empty.");
+function importReg(inp){const f=inp.files[0];inp.value="";if(!f)return;readTable(f).then(rows=>{if(rows.length<2)return toast("The file is empty.");
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=re=>h.findIndex(x=>re.test(x));
  const vi=col(/vendor|supplier|consultant|contractor/),ci=col(/contract/),pi=col(/pcr\s*(#|no|num|ref)|^pcr$/),mi=col(/memo/),ti=col(/title|description/),xi=col(/value|amount/),si=col(/status/);
  if(pi<0||(ci<0&&vi<0))return toast("Need columns for PCR # and Contract Ref (or Vendor).");
- const list=rows.slice(1).map(r=>({vendor:vi>=0?(r[vi]||"").trim():"",ref:ci>=0?(r[ci]||"").trim():"",pcr:(r[pi]||"").trim(),memo:mi>=0?(r[mi]||"").trim():"",title:ti>=0?(r[ti]||"").trim():"",value:xi>=0?money(r[xi]):"",status:normStatus(si>=0?r[si]:"")})).filter(r=>r.pcr);
+ const list=rows.slice(1).map(r=>({vendor:vi>=0?(r[vi]||"").trim():"",ref:ci>=0?(r[ci]||"").trim():"",pcr:(r[pi]||"").trim(),memo:mi>=0?(r[mi]||"").trim():"",title:ti>=0?(r[ti]||"").trim():"",value:"",_m:xi>=0?money(r[xi]):{v:""},status:normStatus(si>=0?r[si]:"")})).map(r=>{r.value=r._m.v;if(r._m.note)r.title+=` [value: ${r._m.note}]`;delete r._m;return r}).filter(r=>r.pcr);
  const key=r=>normRef(r.ref||r.vendor)+"|"+normRef(r.pcr),m=new Map(REG.map(r=>[key(r),r]));list.forEach(r=>m.set(key(r),r));REG=[...m.values()];saveReg();renderSettings();
- toast(`${list.length} PCR(s) imported for ${new Set(list.map(r=>r.ref||r.vendor)).size} contract(s)`)})}
+ const nv=list.filter(r=>r.value==="").length;toast(`${list.length} PCR(s) imported for ${new Set(list.map(r=>r.ref||r.vendor)).size} contract(s).`+(si<0?" No Status column, so all are set to Executed; check them on the PCR impact tab.":"")+(nv?` ${nv} have no SAR value (TBA or another currency).`:""))})}
 function saveReg(){try{localStorage.setItem("pcr_register",JSON.stringify(REG))}catch(e){toast("The register is too large to keep in this browser.")}}
 function exportReg(){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;dl("Vendor,Contract Ref,PCR #,Memo No,PCR Title,Net PCR Value,Status\n"+REG.map(r=>[r.vendor,r.ref,r.pcr,r.memo,r.title,r.value,r.status].map(q).join(",")).join("\n"),"text/csv","PCR register.csv")}
 async function clearReg(){if(!REG.length||!await ask("Remove the PCR register from this computer?"))return;REG=[];saveReg();renderSettings()}
@@ -800,7 +813,7 @@ function vendorPicked(p){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);let c
  persist();loadFromReg(false);renderTab();
  if(p==="meta.vendor"&&cs.length>1)toast(`${S.meta.vendor} has ${cs.length} contracts. Select one.`)}
 function parseCSV(t){const rows=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","||c===";"||c==="\t"){r.push(f);f=""}else if(c==="\n"){r.push(f);rows.push(r);r=[];f=""}else if(c!=="\r")f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
-function importVendors(inp){const f=inp.files[0];inp.value="";if(!f)return;f.text().then(t=>{const rows=parseCSV(t.replace(/^\ufeff/,""));if(!rows.length)return toast("The file is empty.");
+function importVendors(inp){const f=inp.files[0];inp.value="";if(!f)return;readTable(f).then(rows=>{if(!rows.length)return toast("The file is empty.");
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=re=>h.findIndex(x=>re.test(x));
  const vi=col(/vendor|supplier|consultant|contractor/),ci=col(/contract|ref/),si=col(/scope|title|description/),oi=col(/value|amount/);
  if(vi<0||ci<0)return toast("Need columns named Vendor and Contract Ref.");
