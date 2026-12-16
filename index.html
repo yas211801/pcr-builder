@@ -182,6 +182,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
   <div class="row"><span id="regCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('regIn').click()">Import PCR register</button><button class="sm" onclick="exportReg()">Export</button><button class="sm del" onclick="clearReg()">Clear</button><input type="file" id="regIn" accept=".xlsx,.csv,.txt" hidden onchange="importReg(this)"></div></div>
  <div class="card"><h2>Deck defaults</h2><p class="hint">Saved on this computer and used for every PCR.</p>
   <div class="grid">
+   <div><label>Template cover (first slide)</label><div class="row"><button class="sm" onclick="pickSetImg('cover')">Choose image</button><button class="sm del" onclick="clearSetImg('cover')">Remove</button><span class="sub2" id="st-cover"></span></div></div>
    <div><label>Company logo (cover slide)</label><div class="row"><button class="sm" onclick="pickSetImg('logo')">Choose image</button><button class="sm del" onclick="clearSetImg('logo')">Remove</button><span class="sub2" id="st-logo"></span></div></div>
    <div><label>PCR approval route (default)</label><div class="row"><button class="sm" onclick="pickSetImg('route')">Choose image</button><button class="sm del" onclick="clearSetImg('route')">Remove</button><span class="sub2" id="st-route"></span></div></div>
    <div><label>Chairman of the Change Committee</label><input id="st-chairName" oninput="setSet('chairName',this.value)"></div>
@@ -303,8 +304,11 @@ var PCR = (function () {
     }
     var hdrCell = function (t, o) { o = o || {}; return { text: t, options: Object.assign({ bold: true, color: "FFFFFF", fill: { color: o.fill || TNAVY }, align: o.align || "center", valign: "middle" }, o.x || {}) }; };
 
+    var s;
+    /* 0 Template cover (image from Settings) */
+    if (SET.cover && SET.cover.img) { s = pres.addSlide(); s.background = { color: "002D6A" }; s.addImage({ data: SET.cover.img.replace(/^data:/, ""), x: 0, y: 0, w: W, h: 9.06 }); }
     /* 1 Cover */
-    var s = pres.addSlide();
+    s = pres.addSlide();
     txt(s, "Project Change Request", { x: 0.72, y: 1.05, w: 8, h: 0.5, fontSize: 28, color: CTEAL });
     var cov = [["Title:", M.title, 20, 19], ["PCR No:", M.pcrNo, 14, 13], ["Vendor:", M.vendor, 13, 12], ["Contract:", M.scope || M.contract, 13, 12]], cy = 1.92;
     cov.forEach(function (r, i) {
@@ -313,7 +317,7 @@ var PCR = (function () {
       cy += i ? 0.67 : 0.72; s.addShape(pres.shapes.LINE, { x: 0.71, y: cy - 0.12, w: 3.82, h: 0, line: { color: CTEAL, width: 0.75 } });
     });
     if (SET.logo) img(s, SET.logo, { x: 0.78, y: 6.95, w: 2.4, h: 1.8, align: "left" });
-    pageNo = 1;
+    pageNo = SET.cover && SET.cover.img ? 2 : 1;
 
     /* 2 Summary */
     s = pres.addSlide(); header(s, M.title || "", true); page(s);
@@ -811,7 +815,7 @@ async function clearReg(){if(!REG.length||!await ask("Remove the PCR register fr
 
 /* settings */
 function renderSettings(){document.getElementById("regCount").textContent=REG.length?`${REG.length} PCRs for ${new Set(REG.map(r=>r.ref||r.vendor)).size} contracts loaded.`:"No PCR register loaded.";document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded.";
- ["logo","route"].forEach(k=>document.getElementById("st-"+k).textContent=SET[k]?"Saved":"None");document.getElementById("st-chairName").value=SET.chairName||"";document.getElementById("st-chairTitle").value=SET.chairTitle||""}
+ ["cover","logo","route"].forEach(k=>document.getElementById("st-"+k).textContent=SET[k]?"Saved":"None");document.getElementById("st-chairName").value=SET.chairName||"";document.getElementById("st-chairTitle").value=SET.chairTitle||""}
 function pickSetImg(k){const inp=document.getElementById("setImgIn");inp.onchange=async()=>{const f=inp.files[0];inp.value="";if(!f)return;SET[k]=await readImg(f);saveSet();renderSettings();toast("Saved on this computer")};inp.click()}
 function clearSetImg(k){delete SET[k];saveSet();renderSettings()}
 
@@ -976,6 +980,7 @@ function checks(){const out=[],B=m=>out.push(["b",m]),W=m=>out.push(["w",m]),G=m
  (text.match(/Appendix\s*0?(\d{1,2})/gi)||[]).forEach(r=>{const k=n(r.replace(/\D/g,""));if(!nums.includes(k))B(`The text refers to ${r}, but there is no Appendix ${pad(k)}.`)});
  groups.forEach(g=>{if(!new RegExp("Appendix\\s*0?"+g.no+"\\b","i").test(text))W(`Appendix ${pad(g.no)} (${g.title}) isn't referred to in the text.`)});
  S.appendices.forEach(a=>{if(!S.evidence.some(e=>e.use==="appendix"&&n(e.app)===n(a.no)))W(`Appendix ${pad(n(a.no))}${a.title?" ("+a.title+")":""} has no screenshots, so it won't appear in the deck.`);if(!a.title)W(`Appendix ${pad(n(a.no))} has no title.`)});
+ if(!SET.cover)W("No template cover set, so the deck won't start with the SEVEN PCR template cover. Add it in Settings.");
  if(!S.evidence.some(e=>e.use==="route")&&!SET.route)W("No PCR approval route image, so that slide will be left out. Add one in Settings or Evidence.");
  if(!String(S.budget||"").trim()&&!S.evidence.some(e=>e.use==="budget"))W("No budget reconciliation, so that slide will be left out.");
  if(!S.clauses.length)W("No contract clauses recorded. Make sure the justification cites the clauses that give entitlement to time and cost.");
@@ -984,7 +989,7 @@ function checks(){const out=[],B=m=>out.push(["b",m]),W=m=>out.push(["w",m]),G=m
  return[...new Map(out.map(o=>[o[1],o])).values()]}
 function renderQA(){const c=checks(),b=c.filter(x=>x[0]==="b").length,w=c.filter(x=>x[0]==="w").length;
  document.getElementById("qa").innerHTML=`<p><b>${b}</b> to fix · <b>${w}</b> to review</p><ul>${c.sort((x,y)=>"bwg".indexOf(x[0])-"bwg".indexOf(y[0])).map(([k,m])=>`<li class="${k}">${esc(m)}</li>`).join("")}</ul>`}
-function renderSlides(){const C=PCR.calc(S),l=["Cover","Summary (justification, PCR impact)","DoA approval","Required approval","Scope of services detail","Commercial evaluation detail"];
+function renderSlides(){const C=PCR.calc(S),l=[...(SET.cover?["Template cover"]:[]),"Cover","Summary (justification, PCR impact)","DoA approval","Required approval","Scope of services detail","Commercial evaluation detail"];
  if(S.evidence.some(e=>e.use==="rates")||(S.text.rateBasis||"").trim())l.push("Commercial evaluation: rate evidence");l.push("Benchmarking detail","Schedule evaluation detail");
  if(C.cs&&C.rc)l.push("Schedule evaluation: Gantt chart");if(String(S.budget||"").trim()||S.evidence.some(e=>e.use==="budget"))l.push("Budget reconciliation");l.push("Contract change summary");
  if(S.evidence.some(e=>e.use==="route")||SET.route)l.push("PCR approval route");appendixGroups(S).forEach(g=>g.items.forEach((e,i)=>l.push(`Appendix ${pad(g.no)} – ${g.title}${g.items.length>1?` (${i+1}/${g.items.length})`:""}`)));l.push("Thank you");
