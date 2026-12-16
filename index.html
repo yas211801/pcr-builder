@@ -97,8 +97,6 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 
 <section class="tab" id="tab-details">
  <div class="card"><h2>PCR details</h2><p class="hint">The basics that appear in the PCR header. Choose a vendor from the list or type to search. The contract ref list then shows only that vendor's contracts.</p><div class="grid" id="metaGrid"></div></div>
- <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (Excel saved as CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. One row per contract, so a vendor with two contracts has two rows.</p>
-  <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".csv,.txt" hidden onchange="importVendors(this)"></div></div>
  <div class="card"><h2>Change log position</h2><p class="hint">Optional. Used to show the cumulative value of all PCRs and the remaining budget or contingency.</p>
   <div class="grid">
    <div><label>Approved PCRs to date (net, excl. VAT)</label><input type="number" data-p="log.prevCumulative"></div>
@@ -173,6 +171,11 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
  </div>
 </section>
 
+<section class="tab" id="tab-settings">
+ <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (Excel saved as CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. One row per contract, so a vendor with two contracts has two rows.</p>
+  <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".csv,.txt" hidden onchange="importVendors(this)"></div></div>
+</section>
+
 <section class="tab" id="tab-output">
  <div class="card noprint"><h2>Quality check</h2><p class="hint">Fix the red items before submitting. Amber items are worth a second look.</p><div class="qa" id="qa"></div></div>
  <div class="card noprint"><div class="row"><button class="pri" onclick="printDoc()">Print / Save as PDF</button><button onclick="downloadWord()">Download Word (.doc)</button><span class="hint" style="margin:0">PDF keeps the screenshots. Use the Word file to paste text into your own template.</span></div></div>
@@ -185,7 +188,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 <div id="modal" style="position:fixed;inset:0;background:rgba(10,15,20,.5);display:none;align-items:center;justify-content:center;z-index:11"><div class="card" style="max-width:460px;width:92%;max-height:80vh;overflow:auto"><p class="msg" style="margin-top:0;font-weight:600"></p><div class="body"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="no">Cancel</button><button class="pri ok">OK</button></div></div></div>
 
 <script>
-const TABS=[["details","Details"],["narrative","Justification"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["impacts","Time & impacts"],["approvals","Approvals"],["library","Rate library"],["output","Check & output"]];
+const TABS=[["details","Details"],["narrative","Justification"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["impacts","Time & impacts"],["approvals","Approvals"],["library","Rate library"],["output","Check & output"],["settings","Settings"]];
 const CATS=[["contract","Contract clauses"],["corr","Correspondence"],["quote","Quotations & cost back-up"],["prior","Previously approved PCRs"],["bench","Benchmarks"],["prog","Programme"],["draw","Drawings & photos"],["other","Other"]];
 const SRC=["Contract BOQ","Approved PCR","Quotation","Benchmark","Estimate"];
 const META=[["pcrNo","PCR number"],["project","Project name"],["rev","Revision","0"],["date","Date","","date"],["vendor","Vendor"],["contract","Contract ref."],["scope","Scope / contract title"],["changeType","Type of change","","sel",["Variation (client instruction)","Scope addition","Scope omission","Design change","Value engineering","Unforeseen condition","Change in law","Other"]],["currency","Currency","SAR"]];
@@ -222,7 +225,7 @@ function renderNav(){const {map}=appendix();const counts={evidence:S.evidence.le
  document.getElementById("nav").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${counts[k]?` <span class="n">${counts[k]}</span>`:""}</button>`).join("")}
 function go(k){tab=k;document.querySelectorAll(".tab").forEach(s=>s.style.display=s.id==="tab-"+k?"block":"none");renderNav();renderTab();window.scrollTo(0,0)}
 function field(p,label,type,opts,ph){const v=get(p)??"";
- if(p==="meta.vendor")return `<div class="combo"><label>${label}</label><input data-p="meta.vendor" id="vendBox" value="${esc(v)}" placeholder="${VEND.length?"Click to choose or type to search":"Import the vendor list below"}" autocomplete="off" role="combobox" aria-expanded="false"><div class="menu" id="vendMenu" role="listbox"></div></div>`;
+ if(p==="meta.vendor")return `<div class="combo"><label>${label}</label><input data-p="meta.vendor" id="vendBox" value="${esc(v)}" placeholder="${VEND.length?"Click to choose or type to search":"Import the vendor list in Settings"}" autocomplete="off" role="combobox" aria-expanded="false"><div class="menu" id="vendMenu" role="listbox"></div></div>`;
  if(p==="meta.contract"&&VEND.length){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);
   if(!S.meta.vendor)return `<div><label>${label}</label><select disabled><option>Select a vendor first</option></select></div>`;
   if(cs.length)return `<div><label>${label}${cs.length>1?` (${cs.length} contracts)`:""}</label><select data-p="meta.contract">${cs.length>1?`<option value="">Select contract ref…</option>`:""}${cs.map(r=>`<option value="${esc(r.ref)}"${r.ref===v?" selected":""}>${esc(r.ref)}${r.scope?" · "+esc(r.scope):""}</option>`).join("")}</select></div>`}
@@ -232,7 +235,7 @@ function field(p,label,type,opts,ph){const v=get(p)??"";
 function fillStatic(){document.querySelectorAll("[data-p]").forEach(el=>{if(el.closest("#metaGrid,#narrGrid,#impGrid"))return;const v=get(el.dataset.p);el.value=v??(el.tagName==="SELECT"?el.options[0]?.value:"")})}
 function renderTab(){
  fillStatic();
- if(tab==="details"){document.getElementById("metaGrid").innerHTML=META.map(([k,l,d,t,o])=>field("meta."+k,l,t,o)).join("");document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded."}
+ if(tab==="details"){document.getElementById("metaGrid").innerHTML=META.map(([k,l,d,t,o])=>field("meta."+k,l,t,o)).join("");const vc=document.getElementById("vendCount");if(vc)vc.textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded."}
  if(tab==="narrative"){const {map}=appendix();document.getElementById("refChips").innerHTML=S.evidence.length?S.evidence.map(e=>`<span class="chip">${map[e.id]}</span>${esc(e.desc||"(no description)")}&nbsp; `).join("<br>"):`<span class="hint">No evidence added yet.</span>`;
   document.getElementById("narrGrid").innerHTML=NARR.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("")}
  if(tab==="impacts")document.getElementById("impGrid").innerHTML=IMP.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("");
@@ -241,6 +244,7 @@ function renderTab(){
  if(tab==="costs"){renderCosts();renderTotals()}
  if(tab==="approvals")renderAppr();
  if(tab==="library")renderLib();
+ if(tab==="settings")document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded.";
  if(tab==="output"){renderQA();renderDoc()}
 }
 function renderEvidence(){document.getElementById("evCat").innerHTML=CATS.map(([c,l])=>`<option value="${c}">${l}</option>`).join("");
