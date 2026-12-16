@@ -70,13 +70,47 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 #zoom img{max-width:94vw;max-height:94vh;background:#fff}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px;display:none;z-index:12}
 .tab{display:none}
+header{background:#002D6A!important}header button{border-color:#2c4f86!important}header button:hover{background:#0b3a80}
+.brand{display:flex;align-items:center;gap:14px;cursor:pointer}.brand img{height:34px;width:auto;display:none}.brand .bar{width:1px;height:30px;background:#2c4f86;display:none}
+nav button.on{border-bottom-color:#E0137E!important}
+.hero{position:relative;overflow:hidden;background:#002D6A;color:#fff;border-radius:16px;padding:44px 44px 40px;margin-bottom:18px;min-height:300px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:36px;align-items:center}
+.hero:before{content:"";position:absolute;right:-60px;bottom:-80px;width:520px;height:420px;background:repeating-linear-gradient(118deg,transparent 0 46px,rgba(255,255,255,.10) 46px 49px);transform:skewY(-6deg);pointer-events:none}
+.hero>*{position:relative}
+.hero .logo{height:64px;width:auto;margin-bottom:26px;display:none}
+.hero h2{font-size:40px;line-height:1.08;margin:0 0 12px;font-weight:700;letter-spacing:-.4px}
+.hero h2 span{color:#ff7ac0}
+.hero p{color:#c9d6ea;font-size:16px;max-width:560px;margin:0 0 24px}
+.hero .cta{display:flex;gap:10px;flex-wrap:wrap}
+.hero .cta button{padding:11px 18px;font-size:15px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff}
+.hero .cta button.go{background:#E0137E;border-color:#E0137E;font-weight:600}
+.hero .cta button:hover{filter:brightness(1.08)}
+.draft .pri{background:#002D6A;border-color:#002D6A}
+.draft{background:#fff;color:var(--ink);border-radius:12px;padding:20px 22px;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.draft .k{font-size:11.5px;color:var(--muted);text-transform:none;margin-bottom:2px}
+.draft .no{display:inline-block;background:#002D6A;color:#fff;font-weight:700;font-size:13px;padding:3px 9px;border-radius:4px;margin-bottom:8px}
+.draft h3{margin:0 0 6px;font-size:19px;line-height:1.25}
+.draft .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:14px 0}
+.draft .v{font-weight:600;font-size:14px}
+.draft .big{font-size:22px;font-weight:700;color:#002D6A}
+.homegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.step{border:1px solid var(--line);border-radius:10px;padding:14px;background:#fff;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.step:hover{border-color:#002D6A;box-shadow:0 4px 14px rgba(0,45,106,.08)}
+.step b{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#002D6A;color:#fff;font-size:13px;margin-bottom:10px}
+.step .t{font-weight:600;margin-bottom:4px}.step .d{font-size:12.5px;color:var(--muted)}
+.check{list-style:none;margin:0;padding:0}.check li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #eef1f4}
+.check .dot{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+.check .ok .dot{background:var(--okbg);color:var(--ok)}.check .no .dot{background:var(--warnbg);color:var(--warn)}
+.check .lab{flex:1}.check .lab small{display:block;color:var(--muted);font-size:12px}
+.stat{display:flex;gap:22px;flex-wrap:wrap}.stat div{min-width:110px}.stat .n2{font-size:26px;font-weight:700;color:#002D6A;line-height:1.1}.stat .l2{font-size:12px;color:var(--muted)}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding:30px 24px}.hero h2{font-size:30px}.homegrid{grid-template-columns:1fr}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #costHead th{white-space:normal;vertical-align:bottom}
 .card.hot{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
 <header>
- <div><h1>PCR Builder</h1><div class="sub">Works offline. Nothing leaves this computer.</div></div>
+ <div class="brand" onclick="go('home')" title="Home"><img id="hdrLogo" alt="SEVEN"><span class="bar" id="hdrBar"></span><div><h1>PCR Builder</h1><div class="sub">Project Change Requests · works offline</div></div></div>
  <div class="sp"></div>
  <button onclick="newPCR()">New PCR</button>
  <button onclick="saveFile()">Save PCR file</button>
@@ -85,6 +119,23 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 </header>
 <nav id="nav"></nav>
 <main>
+
+<section class="tab" id="tab-home">
+ <div class="hero">
+  <div>
+   <img class="logo" id="heroLogo" alt="SEVEN">
+   <h2>Project Change Requests,<br><span>done right first time.</span></h2>
+   <p>Build a PCR in the PORG format: contract impact, justification, costs, schedule and evidence, checked and exported as a ready-to-submit PowerPoint.</p>
+   <div class="cta"><button class="go" onclick="startNew()">Start a new PCR</button><button onclick="document.getElementById('loadIn').click()">Open a saved PCR</button></div>
+  </div>
+  <div class="draft" id="draftCard"></div>
+ </div>
+ <div class="card"><h2 style="margin-bottom:12px">How it works</h2><div class="steps" id="steps"></div></div>
+ <div class="homegrid">
+  <div class="card"><h2>This laptop's setup</h2><p class="hint">Company files are kept on this laptop only. Load them once in Settings.</p><ul class="check" id="setupList"></ul></div>
+  <div class="card"><h2>PCR register</h2><p class="hint">Previous PCRs loaded on this laptop.</p><div class="stat" id="regStats"></div><div style="margin-top:14px" class="row"><button class="sm" onclick="go('settings')">Update register</button><button class="sm" onclick="go('copilot')">Copilot prompts</button></div></div>
+ </div>
+</section>
 
 <section class="tab" id="tab-details">
  <div class="card"><h2>PCR details</h2><p class="hint">These appear on the cover and in the header of every slide. Choose a vendor from the list or type to search; the contract ref list then shows only that vendor's contracts.</p><div class="grid" id="g-details"></div></div>
@@ -183,6 +234,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
  <div class="card"><h2>Deck defaults</h2><p class="hint">Saved on this computer and used for every PCR.</p>
   <div class="grid">
    <div><label>Template cover (first slide)</label><div class="row"><button class="sm" onclick="pickSetImg('cover')">Choose image</button><button class="sm del" onclick="clearSetImg('cover')">Remove</button><span class="sub2" id="st-cover"></span></div></div>
+   <div><label>Site logo (homepage; white on navy)</label><div class="row"><button class="sm" onclick="pickSetImg('siteLogo')">Choose image</button><button class="sm del" onclick="clearSetImg('siteLogo')">Remove</button><span class="sub2" id="st-siteLogo"></span></div></div>
    <div><label>Company logo (cover slide)</label><div class="row"><button class="sm" onclick="pickSetImg('logo')">Choose image</button><button class="sm del" onclick="clearSetImg('logo')">Remove</button><span class="sub2" id="st-logo"></span></div></div>
    <div><label>PCR approval route (default)</label><div class="row"><button class="sm" onclick="pickSetImg('route')">Choose image</button><button class="sm del" onclick="clearSetImg('route')">Remove</button><span class="sub2" id="st-route"></span></div></div>
    <div><label>Chairman of the Change Committee</label><input id="st-chairName" oninput="setSet('chairName',this.value)"></div>
@@ -629,7 +681,7 @@ var PCR = (function () {
 if (typeof module !== "undefined") module.exports = PCR;
 </script>
 <script>
-const TABS=[["details","Details"],["impact","PCR impact"],["summary","Justification & scope"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["schedule","Schedule"],["approvals","Approvals"],["library","Rate library"],["copilot","Copilot prompts"],["output","Check & PowerPoint"],["settings","Settings"]];
+const TABS=[["home","Home"],["details","Details"],["impact","PCR impact"],["summary","Justification & scope"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["schedule","Schedule"],["approvals","Approvals"],["library","Rate library"],["copilot","Copilot prompts"],["output","Check & PowerPoint"],["settings","Settings"]];
 const USES=[["appendix","Appendix"],["rates","Commercial evaluation (rate evidence)"],["scope","Scope of services (fee schedule)"],["route","PCR approval route"],["budget","Budget reconciliation"]];
 const SRC=["Contract rates","Approved PCR","Quotation","Benchmark","Estimate"];
 const STATUS=["Executed","Under execution","Pending DoA","Excluded"];
@@ -691,6 +743,7 @@ function fields(id,key){const el=document.getElementById(id);if(el)el.innerHTML=
 function renderNav(){const c={evidence:S.evidence.length,costs:S.costs.length,contract:S.clauses.length};document.getElementById("nav").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${c[k]?` <span class="n">${c[k]}</span>`:""}</button>`).join("")}
 function go(k){if(!TABS.some(t=>t[0]===k))k="details";tab=k;try{history.replaceState(null,"","#"+k)}catch(e){}try{localStorage.setItem("pcr_tab",k)}catch(e){}document.querySelectorAll(".tab").forEach(s=>s.style.display=s.id==="tab-"+k?"block":"none");renderNav();renderTab();window.scrollTo(0,0)}
 function renderTab(){
+ if(tab==="home")renderHome();
  document.querySelectorAll("textarea[data-p='budget']").forEach(t=>t.value=S.budget||"");
  if(tab==="details"){fields("g-details","details");fields("g-approval","approval")}
  if(tab==="impact"){if(REG.length&&!S.prev.length&&regFor().length){loadFromReg(false);return}fields("g-contract","contract");fields("g-funding","funding");renderPrev();renderPanel();const h=document.getElementById("regHint"),k=regFor().length;h.textContent=REG.length?(k?`${k} PCR(s) in the register for ${S.meta.contract||S.meta.vendor}.`:`No PCRs in the register for ${S.meta.contract||"this contract"}.`):"No PCR register in this browser yet. Import it in Settings (it is saved per browser)."}
@@ -836,11 +889,30 @@ function saveReg(){try{localStorage.setItem("pcr_register",JSON.stringify(REG))}
 function exportReg(){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;dl("Vendor,Contract Ref,PCR #,Memo No,PCR Title,Net PCR Value,Status\n"+REG.map(r=>[r.vendor,r.ref,r.pcr,r.memo,r.title,r.value,r.status].map(q).join(",")).join("\n"),"text/csv","PCR register.csv")}
 async function clearReg(){if(!REG.length||!await ask("Remove the PCR register from this computer?"))return;REG=[];saveReg();renderSettings()}
 
+/* home */
+let LOGO="";
+function loadLogo(){const set=src=>{LOGO=src||"";["hdrLogo","heroLogo"].forEach(id=>{const el=document.getElementById(id);if(el){el.src=LOGO;el.style.display=LOGO?"block":"none"}});const b=document.getElementById("hdrBar");if(b)b.style.display=LOGO?"block":"none"};
+ if(SET.siteLogo?.img)return set(SET.siteLogo.img);if(!SET.cover?.img)return set("");
+ const im=new Image();im.onload=()=>{const W=im.width,H=im.height,x=Math.round(W*.009),y=Math.round(H*.735),w=Math.round(W*.172),h=Math.round(H*.165),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,x,y,w,h,0,0,w,h);set(c.toDataURL("image/png"))};im.src=SET.cover.img}
+function startNew(){const has=S.meta.pcrNo||S.meta.title||S.costs.length||S.evidence.length;(has?newPCR():Promise.resolve(go("details")))}
+function renderHome(){const M=S.meta,C=PCR.calc(S),has=M.pcrNo||M.title||M.vendor,q=checks(),b=q.filter(x=>x[0]==="b").length,w=q.filter(x=>x[0]==="w").length;
+ document.getElementById("draftCard").innerHTML=has?`<div class="k">Current draft</div><span class="no">${esc(M.pcrNo||"PCR no. not set")}</span><h3>${esc(M.title||"Untitled PCR")}</h3><div class="sub2">${esc([M.vendor,M.contract].filter(Boolean).join(" · ")||"Vendor not selected")}</div>
+  <div class="meta"><div><div class="k">This PCR (${esc(M.currency||"SAR")})</div><div class="big">${fmtAcc(C.thisPCR)}</div></div><div><div class="k">Time impact</div><div class="big">${C.eot} days</div></div>
+  <div><div class="k">Quality check</div><div class="v">${b?`<span class="flag b">${b} to fix</span>`:`<span class="flag g">Nothing to fix</span>`} ${w?`<span class="flag w">${w} to review</span>`:""}</div></div><div><div class="k">Evidence</div><div class="v">${S.evidence.length} screenshot(s)</div></div></div>
+  <div class="row"><button class="pri" onclick="go('details')">Continue</button><button onclick="go('output')">Check &amp; download</button></div>`
+  :`<div class="k">Current draft</div><h3>No PCR in progress</h3><p class="sub2" style="margin:6px 0 14px">Start a new PCR, or open a PCR file a colleague has shared with you.</p><div class="row"><button class="pri" onclick="go('details')">Start</button></div>`;
+ const st=[["details","PCR details","Vendor, contract and PCR number. Previous PCRs and scope fill in."],["summary","Justification & costs","Why it's changing, delay events, cost table and schedule."],["evidence","Evidence","Appendices, contract clauses, rate screenshots."],["output","Check & download","Fix the flags, then download the PowerPoint."]];
+ document.getElementById("steps").innerHTML=st.map(([k,t,d],i)=>`<button class="step" onclick="go('${k}')"><b>${i+1}</b><div class="t">${t}</div><div class="d">${d}</div></button>`).join("");
+ const items=[[VEND.length,"Vendor list",VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts`:"Needed for the vendor and contract dropdowns"],[REG.length,"PCR register",REG.length?`${REG.length} PCRs`:"Fills previous PCRs and contract scope"],[!!SET.cover,"Template cover","First slide of every deck"],[!!(SET.route||S.evidence.some(e=>e.use==="route")),"PCR approval route","Approval route slide"],[!!SET.chairName,"Chairman's name","DoA approval slide"]];
+ document.getElementById("setupList").innerHTML=items.map(([ok,t,d])=>`<li class="${ok?"ok":"no"}"><span class="dot">${ok?"✓":"!"}</span><span class="lab">${t}<small>${esc(d)}</small></span>${ok?"":`<button class="sm" onclick="go('settings')">Set up</button>`}</li>`).join("");
+ const by=k=>REG.filter(r=>r.status===k).length;
+ document.getElementById("regStats").innerHTML=REG.length?[[REG.length,"PCRs"],[new Set(REG.map(r=>normRef(r.ref)||r.vendor)).size,"contracts"],[by("Pending DoA"),"pending DoA"],[by("Under execution"),"VOs under execution"]].map(([v,l])=>`<div><div class="n2">${v}</div><div class="l2">${l}</div></div>`).join(""):`<p class="hint" style="margin:0">No register loaded yet.</p>`}
+
 /* settings */
 function renderSettings(){document.getElementById("regCount").textContent=REG.length?`${REG.length} PCRs for ${new Set(REG.map(r=>r.ref||r.vendor)).size} contracts loaded.`:"No PCR register loaded.";document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded.";
- ["cover","logo","route"].forEach(k=>document.getElementById("st-"+k).textContent=SET[k]?"Saved":"None");document.getElementById("st-chairName").value=SET.chairName||"";document.getElementById("st-chairTitle").value=SET.chairTitle||""}
-function pickSetImg(k){const inp=document.getElementById("setImgIn");inp.onchange=async()=>{const f=inp.files[0];inp.value="";if(!f)return;SET[k]=await readImg(f);saveSet();renderSettings();toast("Saved on this computer")};inp.click()}
-function clearSetImg(k){delete SET[k];saveSet();renderSettings()}
+ ["cover","siteLogo","logo","route"].forEach(k=>document.getElementById("st-"+k).textContent=SET[k]?"Saved":"None");document.getElementById("st-chairName").value=SET.chairName||"";document.getElementById("st-chairTitle").value=SET.chairTitle||""}
+function pickSetImg(k){if(k==="siteLogo"||k==="cover")setTimeout(loadLogo,1500);const inp=document.getElementById("setImgIn");inp.onchange=async()=>{const f=inp.files[0];inp.value="";if(!f)return;SET[k]=await readImg(f);saveSet();renderSettings();toast("Saved on this computer")};inp.click()}
+function clearSetImg(k){delete SET[k];saveSet();renderSettings();loadLogo()}
 
 /* editing */
 document.addEventListener("input",e=>{const el=e.target;
@@ -1037,8 +1109,9 @@ async function newPCR(){if(!await ask("Start a new PCR? Save the current one fir
 function ask(msg){return new Promise(res=>{const m=document.getElementById("modal");m.querySelector(".msg").textContent=msg;m.querySelector(".body").innerHTML="";m.style.display="flex";
  m.querySelector(".ok").onclick=()=>{m.style.display="none";res(true)};m.querySelector(".no").onclick=()=>{m.style.display="none";res(false)}})}
 
+loadLogo();
 let startTab=location.hash.slice(1);if(!startTab){try{startTab=localStorage.getItem("pcr_tab")||""}catch(e){}}
-go(startTab||"details");
+go(startTab||"home");
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==tab)go(k)});
 </script>
 </body>
