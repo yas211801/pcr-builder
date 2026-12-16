@@ -92,7 +92,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 
 <section class="tab" id="tab-impact">
  <div class="card"><h2>Contract dates and value</h2><p class="hint">Feeds the PCR Impact panel, the schedule table and the Gantt chart.</p><div class="grid" id="g-contract"></div></div>
- <div class="card"><h2>Previous PCRs on this contract</h2><p class="hint">Builds the Contract Change Summary slide and works out Executed VOs, VOs under execution and PCRs pending DoA for the PCR Impact panel. This PCR is added automatically as the last row. Use a minus sign for omissions.</p>
+ <div class="card"><h2>Previous PCRs on this contract</h2><p class="hint">Builds the Contract Change Summary slide and works out Executed VOs, VOs under execution and PCRs pending DoA for the PCR Impact panel. This PCR is added automatically as the last row. Use a minus sign for omissions. PCRs set to "Excluded" (drafts, on hold, retracted) are left off the slide and out of the totals.</p>
   <div style="overflow-x:auto"><table class="t" style="min-width:820px"><thead><tr><th style="width:170px">PCR #</th><th style="width:80px">Memo no.</th><th>PCR title</th><th style="width:140px">Net PCR value</th><th style="width:160px">Status</th><th></th></tr></thead><tbody id="prevBody"></tbody></table></div>
   <div class="row"><button class="sm" onclick="addRow('prev')">+ Add previous PCR</button><button class="sm" onclick="loadFromReg(true)">Load from PCR register</button><span class="sub2" id="regHint"></span></div></div>
  <div class="card"><h2>Funding</h2><div class="grid" id="g-funding"></div></div>
@@ -176,7 +176,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 <section class="tab" id="tab-settings">
  <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (.xlsx or CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. Several refs in one cell can be separated by commas.</p>
   <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".xlsx,.csv,.txt" hidden onchange="importVendors(this)"></div></div>
- <div class="card"><h2>PCR register (previous PCRs, all vendors)</h2><p class="hint">Kept on this computer only. Import your Excel register (.xlsx) or a CSV. It reads columns such as <b>Vendor, Contract No., PCR Reference, Memo No, Change Description / PCR Title, Value, Status</b> (Executed / Under execution / Pending DoA). Values like "SAR (182,897.30)" or "5m SAR" are understood; TBA and other currencies are kept as a note. When you choose a contract, its previous PCRs fill in on the PCR impact tab.</p>
+ <div class="card"><h2>PCR register (previous PCRs, all vendors)</h2><p class="hint">Kept on this computer only. Import your Excel register (.xlsx) or a CSV. It reads columns such as <b>Vendor, Contract No., PCR Reference, Memo No, Change Description / PCR Title, Value, Status</b> (e.g. 10_Closed → Executed, 09_VO/CA Status → Under execution, 06/07 Endorsed → Pending DoA; drafts, on hold and retracted are left out). Values like "SAR (182,897.30)" or "5m SAR" are understood; TBA and other currencies are kept as a note. When you choose a contract, its previous PCRs fill in on the PCR impact tab.</p>
   <div class="row"><span id="regCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('regIn').click()">Import PCR register</button><button class="sm" onclick="exportReg()">Export</button><button class="sm del" onclick="clearReg()">Clear</button><input type="file" id="regIn" accept=".xlsx,.csv,.txt" hidden onchange="importReg(this)"></div></div>
  <div class="card"><h2>Deck defaults</h2><p class="hint">Saved on this computer and used for every PCR.</p>
   <div class="grid">
@@ -559,7 +559,7 @@ var PCR = (function () {
     txt(s, "Summary of changes for this contract", { x: 0.5, y: 1.36, w: 8, h: 0.2, fontSize: 10.5, color: NAVY });
     var hc = function (t, al) { return { text: t, options: { color: "FFFFFF", fill: { color: "002B6B" }, align: al || "left", valign: "middle" } }; };
     var cell = function (t, al, o) { return { text: t, options: Object.assign({ color: "1F3B99", align: al || "left", valign: "middle" }, o || {}) }; };
-    var pr = (S.prev || []).filter(function (p) { return p.pcr || p.title || n(p.value); }).concat([{ pcr: M.pcrNo, memo: "", title: M.title, value: C.thisPCR, status: "This PCR" }]);
+    var pr = (S.prev || []).filter(function (p) { return p.status !== "Excluded" && (p.pcr || p.title || n(p.value)); }).concat([{ pcr: M.pcrNo, memo: "", title: M.title, value: C.thisPCR, status: "This PCR" }]);
     var crow = pr.map(function (p) {
       var v = n(p.value), pc = C.orig ? (v / C.orig * 100).toFixed(2) + "%" : "-";
       return [cell(p.pcr || ""), cell(p.memo || "", "center"), cell(p.title || ""), cell(v ? fmtAcc(v) : "-", "right"), cell(pc, "center", { fontSize: 9.5 }),
@@ -606,7 +606,7 @@ if (typeof module !== "undefined") module.exports = PCR;
 const TABS=[["details","Details"],["impact","PCR impact"],["summary","Justification & scope"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["schedule","Schedule"],["approvals","Approvals"],["library","Rate library"],["copilot","Copilot prompts"],["output","Check & PowerPoint"],["settings","Settings"]];
 const USES=[["appendix","Appendix"],["rates","Commercial evaluation (rate evidence)"],["scope","Scope of services (fee schedule)"],["route","PCR approval route"],["budget","Budget reconciliation"]];
 const SRC=["Contract rates","Approved PCR","Quotation","Benchmark","Estimate"];
-const STATUS=["Executed","Under execution","Pending DoA"];
+const STATUS=["Executed","Under execution","Pending DoA","Excluded"];
 const YN=["No","Yes"];
 const {fmt,fmtAcc,n,fD,fL,pad,refOf,appendixGroups,qtyOf}=PCR;
 const F={
@@ -684,7 +684,7 @@ function evOpts(){return S.evidence.map(e=>[e.id,(refOf(S,e)+" "+(e.caption||e.g
 const del=(L,i)=>`<button class="sm del" onclick="delRow('${L}',${i})" aria-label="Remove">✕</button>`;
 
 /* impact */
-function renderPrev(){document.getElementById("prevBody").innerHTML=S.prev.map((p,i)=>`<tr><td>${cellIn("prev",i,"pcr",p.pcr,{ph:"PORG.24.02-003"})}</td><td>${cellIn("prev",i,"memo",p.memo)}</td><td>${cellIn("prev",i,"title",p.title)}</td><td>${cellIn("prev",i,"value",p.value,{type:"number"})}</td><td>${cellSel("prev",i,"status",p.status||"Executed",STATUS)}</td><td>${del("prev",i)}</td></tr>`).join("")||`<tr><td colspan="6" class="hint">None yet.</td></tr>`}
+function renderPrev(){document.getElementById("prevBody").innerHTML=S.prev.map((p,i)=>`<tr><td>${cellIn("prev",i,"pcr",p.pcr,{ph:"PORG.24.02-003"})}</td><td>${cellIn("prev",i,"memo",p.memo)}</td><td>${cellIn("prev",i,"title",p.title)}</td><td>${cellIn("prev",i,"value",p.value,{type:"number"})}${p.note?`<div class="sub2" style="margin-top:2px;color:var(--warn)">Register: ${esc(p.note)}</div>`:""}</td><td>${cellSel("prev",i,"status",p.status||"Executed",STATUS)}${p.raw?`<div class="sub2" style="margin-top:2px">Register: ${esc(p.raw)}</div>`:""}</td><td>${del("prev",i)}</td></tr>`).join("")||`<tr><td colspan="6" class="hint">None yet.</td></tr>`}
 function renderPanel(){const el=document.getElementById("panel");if(!el)return;const C=PCR.calc(S),cur=S.meta.currency;
  const r=[["Awarded EoTs (days)",C.awarded??"-"],["Forecast contract completion",fL(C.fc)],["Executed VOs / CAs",fmtAcc(C.executed,0)],["Current contract value",fmt(C.current,0)],["VOs / CAs under execution",fmtAcc(C.under,0)],["Revised contract value",fmt(C.revisedV,0)],["PCRs pending DoA",fmtAcc(C.pending,0)],["This PCR ("+cur+")",fmtAcc(C.thisPCR)],["Forecast contract value",fmt(C.forecastV,0)],["Nett cumulative % on original",C.cumPct.toFixed(2)+"%"]];
  el.innerHTML=`<div class="kv">${r.map(([a,b])=>`<div>${a}</div><div class="num">${esc(b)}</div>`).join("")}</div>`}
@@ -754,18 +754,18 @@ function regFor(){const ref=normRef(S.meta.contract),v=String(S.meta.vendor||"")
  const byRef=ref?REG.filter(r=>normRef(r.ref)===ref):[];return byRef.length?byRef:(!ref&&v?REG.filter(r=>String(r.vendor).toLowerCase().trim()===v):[])}
 async function loadFromReg(manual){const rows=regFor();if(!rows.length){if(manual)toast(REG.length?"No PCRs in the register for this contract.":"Import a PCR register in Settings first.");return}
  if(S.prev.some(p=>p.pcr||p.title||n(p.value))){if(!manual)return;if(!await ask(`Replace the ${S.prev.length} previous PCR(s) on this tab with ${rows.length} from the register?`))return}
- S.prev=rows.filter(r=>normRef(r.pcr)!==normRef(S.meta.pcrNo)).map(r=>({id:uid(),pcr:r.pcr,memo:r.memo,title:r.title,value:r.value,status:r.status}));persist();if(tab==="impact")renderTab();toast(`${S.prev.length} previous PCR(s) loaded from the register`)}
+ S.prev=rows.filter(r=>normRef(r.pcr)!==normRef(S.meta.pcrNo)).map(r=>({id:uid(),pcr:r.pcr,memo:r.memo,title:r.title,value:r.value,status:r.status,raw:r.raw||"",note:r.note||""}));persist();if(tab==="impact")renderTab();toast(`${S.prev.length} previous PCR(s) loaded from the register`)}
 function money(x){const o=String(x??"").trim();if(!o)return{v:""};if(/^(tba|tbc|tbd|n\/?a)$/i.test(o))return{v:"",note:o};
  if(/eur|euro|usd|gbp|aed|\$|€|£/i.test(o))return{v:"",note:o};
  const neg=/\(\s*[\d.,]/.test(o)||/-\s*\d/.test(o);let m=o.match(/(\d[\d.,]*)\s*m\b/i),v;
  if(m){let d=m[1];d=/^\d+,\d{1,2}$/.test(d)?d.replace(",","."):d.replace(/,/g,"");v=parseFloat(d)*1e6;if(isNaN(v))return{v:"",note:o};return{v:String(neg?-v:v),note:o}}
  v=parseFloat(o.replace(/\(.*?wht.*?\)/i,"").replace(/[^\d.]/g,""));return isNaN(v)?{v:"",note:o}:{v:String(neg?-v:v)}}
-function normStatus(x){x=String(x||"").toLowerCase();return /pend/.test(x)?"Pending DoA":/under|progress/.test(x)?"Under execution":"Executed"}
+function normStatus(x){x=String(x||"").toLowerCase();return /retract|hold|identif|draft|workflow|schedul|cancel|exclud/.test(x)?"Excluded":/vo\s*\/\s*ca|under\s*exec|in\s*progress/.test(x)?"Under execution":/endorse|doa|pending/.test(x)?"Pending DoA":"Executed"}
 function importReg(inp){const f=inp.files[0];inp.value="";if(!f)return;readTable(f).then(rows=>{if(rows.length<2)return toast("The file is empty.");
  const h=rows[0].map(x=>x.trim().toLowerCase()),col=re=>h.findIndex(x=>re.test(x));
  const vi=col(/vendor|supplier|consultant|contractor/),ci=col(/contract/),pi=col(/pcr\s*(#|no|num|ref)|^pcr$/),mi=col(/memo/),ti=col(/title|description/),xi=col(/value|amount/),si=col(/status/);
  if(pi<0||(ci<0&&vi<0))return toast("Need columns for PCR # and Contract Ref (or Vendor).");
- const list=rows.slice(1).map(r=>({vendor:vi>=0?(r[vi]||"").trim():"",ref:ci>=0?(r[ci]||"").trim():"",pcr:(r[pi]||"").trim(),memo:mi>=0?(r[mi]||"").trim():"",title:ti>=0?(r[ti]||"").trim():"",value:"",_m:xi>=0?money(r[xi]):{v:""},status:normStatus(si>=0?r[si]:"")})).map(r=>{r.value=r._m.v;if(r._m.note)r.title+=` [value: ${r._m.note}]`;delete r._m;return r}).filter(r=>r.pcr);
+ const list=rows.slice(1).map(r=>({vendor:vi>=0?(r[vi]||"").trim():"",ref:ci>=0?(r[ci]||"").trim():"",pcr:(r[pi]||"").trim(),memo:mi>=0?(r[mi]||"").trim():"",title:ti>=0?(r[ti]||"").trim():"",value:"",_m:xi>=0?money(r[xi]):{v:""},status:normStatus(si>=0?r[si]:""),raw:si>=0?String(r[si]||"").trim():""})).map(r=>{r.value=r._m.v;r.note=r._m.note||"";delete r._m;return r}).filter(r=>r.pcr);
  const key=r=>normRef(r.ref||r.vendor)+"|"+normRef(r.pcr),m=new Map(REG.map(r=>[key(r),r]));list.forEach(r=>m.set(key(r),r));REG=[...m.values()];saveReg();renderSettings();
  const nv=list.filter(r=>r.value==="").length;toast(`${list.length} PCR(s) imported for ${new Set(list.map(r=>r.ref||r.vendor)).size} contract(s).`+(si<0?" No Status column, so all are set to Executed; check them on the PCR impact tab.":"")+(nv?` ${nv} have no SAR value (TBA or another currency).`:""))})}
 function saveReg(){try{localStorage.setItem("pcr_register",JSON.stringify(REG))}catch(e){toast("The register is too large to keep in this browser.")}}
@@ -923,6 +923,7 @@ function checks(){const out=[],B=m=>out.push(["b",m]),W=m=>out.push(["w",m]),G=m
  if(!n(I.origValue))W("Original contract value is missing, so the PCR Impact panel and change summary will show zeros.");
  if(!I.origCompletion||!I.revisedCompletion)W("Original or current completion date is missing from the PCR Impact tab.");
  if(C.eot&&!I.contractStart)W("Contract start date is missing, so the Gantt chart slide will be left out.");
+ S.prev.filter(p=>p.status!=="Excluded"&&p.note).forEach(p=>W(`${p.pcr||"A previous PCR"} has a register value of "${p.note}". Enter its SAR value on the PCR impact tab.`));
  if(!S.prev.length)W("No previous PCRs entered. The change summary will show only this PCR; check that's right.");
  if(!S.costs.length)W("No cost lines entered.");
  S.costs.forEach((c,i)=>{const l=c.item||`Line ${i+1}`;if(!qtyOf(c,M)||!n(c.rate))W(`"${l}" is missing a quantity or rate.`);if(!c.src&&!c.remarks)W(`"${l}" has no rate source or rate reference.`);if(c.src==="Estimate")W(`"${l}" is an estimate. Back it with contract rates, an approved PCR rate or a quote.`);
