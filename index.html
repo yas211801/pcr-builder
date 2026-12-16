@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCR Builder</title>
+<meta name="claude:search" content="An offline tool for drafting Project Change Requests. Users enter PCR details, paste evidence screenshots as numbered appendices, build a cost table with rate sources and benchmarks, map contract clauses, run a quality check and export a formatted PCR. Looks like a tabbed form with a printable document preview.">
+<style>
+:root{--ink:#16202c;--muted:#5d6b7a;--line:#d9dfe6;--bg:#f4f6f8;--card:#fff;--accent:#0f6e6e;--accent2:#e8f3f3;--warn:#b06a00;--warnbg:#fff5e5;--bad:#b3261e;--badbg:#fdecea;--ok:#1e7b34;--okbg:#e8f5ec}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.2px}
+header .sub{color:#a9b6c3;font-size:12px}
+header .sp{flex:1}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px;border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+button.sm{padding:3px 8px;font-size:12px}
+button.del{color:var(--bad)}
+header button{background:transparent;color:#fff;border-color:#3b4a5b}
+nav{display:flex;gap:2px;padding:0 20px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:11px 12px;white-space:nowrap;color:var(--muted)}
+nav button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+nav .n{display:inline-block;min-width:18px;font-size:11px;color:var(--muted)}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 4px}
+.hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px;font-weight:500}
+input,select,textarea{font:inherit;width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent2);border-color:var(--accent)}
+textarea{min-height:90px;resize:vertical}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td{padding:4px;border-bottom:1px solid #eef1f4;vertical-align:top}
+table.t td input,table.t td select{padding:5px 6px;font-size:13px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.tot td{font-weight:600;border-top:1px solid var(--line)}
+.chip{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--accent2);color:var(--accent);margin:2px 4px 2px 0;font-weight:600}
+.flag{font-size:11.5px;font-weight:600;padding:1px 6px;border-radius:4px}
+.flag.w{background:var(--warnbg);color:var(--warn)}.flag.b{background:var(--badbg);color:var(--bad)}.flag.g{background:var(--okbg);color:var(--ok)}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted);background:#fafbfc}
+.drop.hot{border-color:var(--accent);background:var(--accent2)}
+.ev{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:12px 0;border-bottom:1px solid #eef1f4}
+.ev img{width:150px;max-height:120px;object-fit:contain;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:zoom-in}
+.ev .ref{font-weight:700;color:var(--accent);font-size:15px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qa li{margin:6px 0;list-style:none;padding:8px 10px;border-radius:6px}
+.qa ul{padding:0;margin:0}
+.qa .b{background:var(--badbg)}.qa .w{background:var(--warnbg)}.qa .g{background:var(--okbg)}
+.totals{display:grid;grid-template-columns:1fr auto;max-width:420px;margin-left:auto;gap:4px 18px;font-size:13.5px}
+.totals .big{font-weight:700;font-size:15px;border-top:1px solid var(--line);padding-top:6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:760px){.two{grid-template-columns:1fr}.ev{grid-template-columns:1fr}}
+#zoom{position:fixed;inset:0;background:rgba(10,15,20,.85);display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#zoom img{max-width:94vw;max-height:94vh;background:#fff}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px;display:none;z-index:10}
+/* Document */
+#doc{background:#fff;border:1px solid var(--line);padding:40px 48px;font-family:Calibri,"Segoe UI",Arial,sans-serif;font-size:11pt;color:#000}
+#doc h1{font-size:18pt;margin:0 0 2px}
+#doc h2{font-size:12.5pt;margin:20px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #0f6e6e;color:#0f3d3d}
+#doc table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:10pt}
+#doc th,#doc td{border:1px solid #9aa5b1;padding:4px 6px;text-align:left;vertical-align:top}
+#doc th{background:#e9eef2}
+#doc .r{text-align:right}
+#doc .meta td:nth-child(odd){background:#f3f6f8;font-weight:600;width:18%}
+#doc p{margin:4px 0 8px;white-space:pre-wrap}
+#doc .app{page-break-before:always;break-before:page}
+#doc .app img{max-width:100%;border:1px solid #9aa5b1;margin-top:6px}
+#doc .sig td{height:44px}
+@media print{
+ body{background:#fff}
+ header,nav,.noprint,#zoom,#toast{display:none!important}
+ main{max-width:none;padding:0}
+ .tab{display:none!important}
+ #tab-output{display:block!important}
+ #doc{border:0;padding:0}
+ @page{size:A4;margin:16mm 14mm}
+}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>PCR Builder</h1><div class="sub">Works offline. Nothing leaves this computer.</div></div>
+ <div class="sp"></div>
+ <button onclick="newPCR()">New PCR</button>
+ <button onclick="saveFile()">Save PCR file</button>
+ <button onclick="document.getElementById('loadIn').click()">Open PCR file</button>
+ <input type="file" id="loadIn" accept=".json" hidden onchange="loadFile(this)">
+</header>
+<nav id="nav"></nav>
+<main>
+
+<section class="tab" id="tab-details">
+ <div class="card"><h2>PCR details</h2><p class="hint">The basics that appear in the PCR header.</p><div class="grid" id="metaGrid"></div></div>
+ <div class="card"><h2>Notice and time-bar check</h2><p class="hint">Enter when the event happened and when you gave notice. The tool flags it if notice is late or still outstanding (FIDIC 2017 Sub-Cl. 20.2 uses 28 days; check your contract).</p>
+  <div class="grid">
+   <div><label>Date of event / instruction</label><input type="date" data-p="notice.eventDate"></div>
+   <div><label>Date notice was given</label><input type="date" data-p="notice.noticeDate"></div>
+   <div><label>Contract notice period (days)</label><input type="number" data-p="notice.periodDays"></div>
+   <div><label>Notice reference (letter / email no.)</label><input data-p="notice.ref"></div>
+  </div>
+  <div id="noticeOut" style="margin-top:10px"></div>
+ </div>
+ <div class="card"><h2>Change log position</h2><p class="hint">Optional. Used to show the cumulative value of all PCRs and the remaining budget or contingency.</p>
+  <div class="grid">
+   <div><label>Approved PCRs to date (net, excl. VAT)</label><input type="number" data-p="log.prevCumulative"></div>
+   <div><label>Change budget / contingency available</label><input type="number" data-p="log.budget"></div>
+   <div><label>Number of PCRs approved to date</label><input type="number" data-p="log.count"></div>
+  </div>
+ </div>
+</section>
+
+<section class="tab" id="tab-narrative">
+ <div class="card"><h2>Evidence references you can cite</h2><p class="hint">Type the reference in brackets in your text, e.g. "(see B2)". References update automatically if you add evidence.</p><div id="refChips"></div></div>
+ <div class="card"><div class="two" id="narrGrid"></div></div>
+</section>
+
+<section class="tab" id="tab-evidence">
+ <div class="card">
+  <h2>Evidence and appendices</h2>
+  <p class="hint">Add screenshots of emails, contract clauses, quotes, prior PCRs, benchmarks, programme extracts or photos. Pick the type first, then <b>paste (Ctrl+V)</b>, drag in, or choose files. Letters are fixed by type (A contract clauses, B correspondence, C quotations, D approved PCRs, E benchmarks, F programme, G drawings &amp; photos, H other), numbers are assigned automatically, and correspondence is ordered by date.</p>
+  <div class="row" style="margin-bottom:10px">
+   <div style="min-width:230px"><label>Type for the next screenshot</label><select id="evCat"></select></div>
+   <div style="align-self:end"><button onclick="document.getElementById('evFiles').click()">Choose files</button><input type="file" id="evFiles" accept="image/*" multiple hidden onchange="addFiles(this.files);this.value=''"></div>
+  </div>
+  <div class="drop" id="drop">Paste a screenshot here (Ctrl+V) or drop image files</div>
+ </div>
+ <div class="card"><h2>Appendix register</h2><div id="evList"></div></div>
+</section>
+
+<section class="tab" id="tab-contract">
+ <div class="card"><h2>Contractual basis</h2><p class="hint">One row per clause you rely on. Link each to its screenshot in Appendix A. Use only clauses from this project's contract.</p>
+  <table class="t"><thead><tr><th style="width:90px">Clause</th><th style="width:22%">Title</th><th>What it supports</th><th style="width:110px">Evidence</th><th></th></tr></thead><tbody id="clauseBody"></tbody></table>
+  <button class="sm" onclick="addRow('clauses')">+ Add clause</button>
+ </div>
+</section>
+
+<section class="tab" id="tab-costs">
+ <div class="card"><h2>Cost build-up</h2><p class="hint">Rate source order: contract BOQ, then approved PCRs, then quotes, then benchmarks, then estimates. Every line should have a source and an appendix. Use a negative quantity for omissions or credits.</p>
+  <div style="overflow-x:auto"><table class="t" style="min-width:1050px"><thead><tr><th>Item / description</th><th style="width:60px">Unit</th><th style="width:80px">Qty</th><th style="width:100px">Rate</th><th style="width:110px" class="num">Amount</th><th style="width:120px">Rate source</th><th style="width:120px">Source ref</th><th style="width:90px">Evidence</th><th style="width:90px">Bench 1</th><th style="width:90px">Bench 2</th><th style="width:70px">Var.</th><th></th></tr></thead><tbody id="costBody"></tbody></table></div>
+  <div class="row" style="margin-top:8px"><button class="sm" onclick="addRow('costs')">+ Add line</button><button class="sm" onclick="pickFromLib()">+ Add from rate library</button></div>
+ </div>
+ <div class="card"><h2>Mark-ups and totals</h2>
+  <div class="two"><div class="grid">
+   <div><label>Overheads &amp; profit %</label><input type="number" data-p="meta.ohp"></div>
+   <div><label>Basis for OH&amp;P (clause / agreed %)</label><input data-p="meta.ohpBasis"></div>
+   <div><label>Contingency %</label><input type="number" data-p="meta.contPct"></div>
+   <div><label>VAT %</label><input type="number" data-p="meta.vat"></div>
+  </div><div id="totals"></div></div>
+ </div>
+</section>
+
+<section class="tab" id="tab-impacts">
+ <div class="card"><h2>Time impact</h2>
+  <div class="grid">
+   <div><label>On critical path?</label><select data-p="time.critical"><option>No</option><option>Yes</option><option>To be confirmed</option></select></div>
+   <div><label>Extension of time claimed (days)</label><input type="number" data-p="time.eotDays"></div>
+   <div><label>Programme reference / revision</label><input data-p="time.progRef"></div>
+  </div>
+  <div style="margin-top:10px"><label>Affected activities and explanation</label><textarea data-p="time.activities"></textarea></div>
+ </div>
+ <div class="card"><h2>Other impacts, alternatives and risk</h2><div class="two" id="impGrid"></div></div>
+</section>
+
+<section class="tab" id="tab-approvals">
+ <div class="card"><h2>Approvals required</h2><p class="hint">Follow your delegation of authority for this PCR value. Signature boxes print on the PCR.</p>
+  <table class="t"><thead><tr><th>Role</th><th>Name</th><th>Organisation</th><th></th></tr></thead><tbody id="apprBody"></tbody></table>
+  <button class="sm" onclick="addRow('approvals')">+ Add approver</button>
+ </div>
+</section>
+
+<section class="tab" id="tab-library">
+ <div class="card"><h2>Rate library from approved PCRs</h2><p class="hint">Build a shared list of rates that have already been approved. Export it and put the file on your shared drive so the team can import the same library.</p>
+  <div style="overflow-x:auto"><table class="t" style="min-width:820px"><thead><tr><th>Item</th><th style="width:70px">Unit</th><th style="width:100px">Rate</th><th style="width:110px">PCR no.</th><th style="width:140px">Approved on</th><th>Notes</th><th></th></tr></thead><tbody id="libBody"></tbody></table></div>
+  <div class="row" style="margin-top:8px"><button class="sm" onclick="addLib()">+ Add rate</button><button class="sm" onclick="exportLib()">Export library</button><button class="sm" onclick="document.getElementById('libIn').click()">Import library</button><input type="file" id="libIn" accept=".json" hidden onchange="importLib(this)"></div>
+ </div>
+</section>
+
+<section class="tab" id="tab-output">
+ <div class="card noprint"><h2>Quality check</h2><p class="hint">Fix the red items before submitting. Amber items are worth a second look.</p><div class="qa" id="qa"></div></div>
+ <div class="card noprint"><div class="row"><button class="pri" onclick="printDoc()">Print / Save as PDF</button><button onclick="downloadWord()">Download Word (.doc)</button><span class="hint" style="margin:0">PDF keeps the screenshots. Use the Word file to paste text into your own template.</span></div></div>
+ <div id="doc"></div>
+</section>
+
+</main>
+<div id="zoom" onclick="this.style.display='none'"><img></div>
+<div id="toast"></div>
+<div id="modal" style="position:fixed;inset:0;background:rgba(10,15,20,.5);display:none;align-items:center;justify-content:center;z-index:11"><div class="card" style="max-width:460px;width:92%;max-height:80vh;overflow:auto"><p class="msg" style="margin-top:0;font-weight:600"></p><div class="body"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="no">Cancel</button><button class="pri ok">OK</button></div></div></div>
+
+<script>
+const TABS=[["details","Details"],["narrative","Justification"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["impacts","Time & impacts"],["approvals","Approvals"],["library","Rate library"],["output","Check & output"]];
+const CATS=[["contract","Contract clauses"],["corr","Correspondence"],["quote","Quotations & cost back-up"],["prior","Previously approved PCRs"],["bench","Benchmarks"],["prog","Programme"],["draw","Drawings & photos"],["other","Other"]];
+const SRC=["Contract BOQ","Approved PCR","Quotation","Benchmark","Estimate"];
+const META=[["project","Project name"],["pcrNo","PCR number"],["rev","Revision","0"],["date","Date","","date"],["contract","Contract / package"],["contractForm","Form of contract (e.g. FIDIC 2017 Red)"],["client","Client / Employer"],["engineer","Engineer / PM"],["originator","Prepared by"],["changeType","Type of change","","sel",["Variation (client instruction)","Scope addition","Scope omission","Design change","Value engineering","Unforeseen condition","Change in law","Other"]],["currency","Currency","SAR"]];
+const NARR=[["summary","Summary","One paragraph: what is changing, why, the cost and the time impact."],["background","Background and chronology","How the change came about. Cite the emails (e.g. see B1)."],["scopeIn","Scope included","What the change adds or modifies."],["scopeOut","Scope excluded","What is not part of this change."],["justification","Justification","Why the change is needed and why the cost is fair. Cite clauses and evidence."],["recommendation","Recommendation","What you ask the approver to approve."]];
+const IMP=[["alternatives","Alternatives considered","At least one option and why it was not chosen."],["notApproved","Impact if not approved","Delay, cost, safety or quality risk of saying no."],["otherImpacts","Other impacts","Quality, HSE, interfaces, operations and maintenance."],["assumptions","Assumptions",""],["exclusions","Exclusions",""],["risks","Risks and mitigation",""]];
+const today=()=>new Date().toISOString().slice(0,10);
+const uid=()=>Math.random().toString(36).slice(2,9);
+function blank(){return{meta:{rev:"0",date:today(),currency:"SAR",vat:15,ohp:0,contPct:0,changeType:"Variation (client instruction)"},text:{},notice:{periodDays:28},time:{critical:"No"},log:{},clauses:[],evidence:[],costs:[],approvals:[{id:uid(),role:"Prepared by"},{id:uid(),role:"Reviewed by"},{id:uid(),role:"Approved by"}]}}
+let S=blank(),LIB=[],tab="details";
+try{const s=localStorage.getItem("pcr_draft");if(s)S=Object.assign(blank(),JSON.parse(s))}catch(e){}
+try{LIB=JSON.parse(localStorage.getItem("pcr_rate_lib")||"[]")}catch(e){}
+const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const n=v=>{const x=parseFloat(v);return isNaN(x)?0:x};
+const fmt=v=>n(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const get=p=>p.split(".").reduce((o,k)=>o?.[k],S);
+function set(p,v){const k=p.split(".");let o=S;k.slice(0,-1).forEach(x=>o=o[x]=o[x]||{});o[k.at(-1)]=v}
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2600)}
+let saveH,warned=false;
+function persist(){clearTimeout(saveH);saveH=setTimeout(()=>{try{localStorage.setItem("pcr_draft",JSON.stringify(S))}catch(e){if(!warned){warned=true;toast("Draft too large for auto-save. Use Save PCR file.")}}},400)}
+
+/* appendix numbering */
+function appendix(){
+ const groups=[],map={};
+ CATS.forEach(([c,name],ci)=>{let items=S.evidence.filter(e=>e.cat===c);if(!items.length)return;
+  if(c==="corr")items=[...items].sort((a,b)=>(a.date||"9").localeCompare(b.date||"9"));
+  const letter=String.fromCharCode(65+ci);items.forEach((e,i)=>map[e.id]=letter+(i+1));groups.push({letter,name,items})});
+ return{groups,map};
+}
+function evSelect(val,list,i,key){const {map}=appendix();return `<select data-l="${list}" data-i="${i}" data-k="${key}"><option value="">—</option>${S.evidence.map(e=>`<option value="${e.id}"${e.id===val?" selected":""}>${map[e.id]} ${esc((e.desc||"").slice(0,30))}</option>`).join("")}</select>`}
+
+/* rendering */
+function renderNav(){const {map}=appendix();const counts={evidence:S.evidence.length,contract:S.clauses.length,costs:S.costs.length};
+ document.getElementById("nav").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${counts[k]?` <span class="n">${counts[k]}</span>`:""}</button>`).join("")}
+function go(k){tab=k;document.querySelectorAll(".tab").forEach(s=>s.style.display=s.id==="tab-"+k?"block":"none");renderNav();renderTab();window.scrollTo(0,0)}
+function field(p,label,type,opts,ph){const v=get(p)??"";
+ if(type==="sel")return `<div><label>${label}</label><select data-p="${p}">${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select></div>`;
+ if(type==="ta")return `<div><label>${label}</label><textarea data-p="${p}" placeholder="${esc(ph||"")}">${esc(v)}</textarea></div>`;
+ return `<div><label>${label}</label><input type="${type||"text"}" data-p="${p}" value="${esc(v)}"></div>`}
+function fillStatic(){document.querySelectorAll("[data-p]").forEach(el=>{if(el.closest("#metaGrid,#narrGrid,#impGrid"))return;const v=get(el.dataset.p);el.value=v??(el.tagName==="SELECT"?el.options[0]?.value:"")})}
+function renderTab(){
+ fillStatic();
+ if(tab==="details"){document.getElementById("metaGrid").innerHTML=META.map(([k,l,d,t,o])=>field("meta."+k,l,t,o)).join("");renderNotice()}
+ if(tab==="narrative"){const {map}=appendix();document.getElementById("refChips").innerHTML=S.evidence.length?S.evidence.map(e=>`<span class="chip">${map[e.id]}</span>${esc(e.desc||"(no description)")}&nbsp; `).join("<br>"):`<span class="hint">No evidence added yet.</span>`;
+  document.getElementById("narrGrid").innerHTML=NARR.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("")}
+ if(tab==="impacts")document.getElementById("impGrid").innerHTML=IMP.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("");
+ if(tab==="evidence")renderEvidence();
+ if(tab==="contract")renderClauses();
+ if(tab==="costs"){renderCosts();renderTotals()}
+ if(tab==="approvals")renderAppr();
+ if(tab==="library")renderLib();
+ if(tab==="output"){renderQA();renderDoc()}
+}
+function renderNotice(){const N=S.notice,el=document.getElementById("noticeOut");if(!N.eventDate){el.innerHTML="";return}
+ const ev=new Date(N.eventDate),per=n(N.periodDays)||28;
+ if(N.noticeDate){const d=Math.round((new Date(N.noticeDate)-ev)/864e5);el.innerHTML=d>per?`<span class="flag b">Notice given ${d} days after the event, beyond the ${per}-day period. Time-bar risk: address this in the justification.</span>`:`<span class="flag g">Notice given ${d} days after the event, within the ${per}-day period.</span>`}
+ else{const d=Math.round((new Date(today())-ev)/864e5),left=per-d;el.innerHTML=left<0?`<span class="flag b">No notice recorded and ${d} days have passed. The ${per}-day period has expired.</span>`:`<span class="flag w">No notice recorded. ${left} day(s) left to give notice.</span>`}}
+function renderEvidence(){document.getElementById("evCat").innerHTML=CATS.map(([c,l])=>`<option value="${c}">${l}</option>`).join("");
+ const {groups,map}=appendix(),el=document.getElementById("evList");
+ if(!groups.length){el.innerHTML=`<p class="hint">Nothing added yet.</p>`;return}
+ el.innerHTML=groups.map(g=>`<h3 style="font-size:13px;margin:14px 0 0">Appendix ${g.letter}: ${g.name}</h3>`+g.items.map(e=>{const i=S.evidence.indexOf(e);return `<div class="ev"><img src="${e.img}" onclick="zoom(this.src)"><div>
+  <div class="row"><span class="ref">${map[e.id]}</span><select data-l="evidence" data-i="${i}" data-k="cat" style="width:auto">${CATS.map(([c,l])=>`<option value="${c}"${c===e.cat?" selected":""}>${l}</option>`).join("")}</select><button class="sm del" onclick="delRow('evidence',${i})">Remove</button></div>
+  <div class="grid" style="margin-top:8px"><div><label>Date</label><input type="date" data-l="evidence" data-i="${i}" data-k="date" value="${esc(e.date)}"></div><div><label>From → To / clause no. / supplier</label><input data-l="evidence" data-i="${i}" data-k="from" value="${esc(e.from)}"></div></div>
+  <div style="margin-top:8px"><label>What it proves</label><input data-l="evidence" data-i="${i}" data-k="desc" value="${esc(e.desc)}" placeholder="e.g. Client instructs additional fire doors on Level 3"></div></div></div>`}).join("")).join("")}
+function renderClauses(){document.getElementById("clauseBody").innerHTML=S.clauses.map((c,i)=>`<tr><td><input data-l="clauses" data-i="${i}" data-k="no" value="${esc(c.no)}" placeholder="13.1"></td><td><input data-l="clauses" data-i="${i}" data-k="title" value="${esc(c.title)}" placeholder="Right to Vary"></td><td><input data-l="clauses" data-i="${i}" data-k="supports" value="${esc(c.supports)}" placeholder="Entitlement to instruct the change"></td><td>${evSelect(c.ev,"clauses",i,"ev")}</td><td><button class="sm del" onclick="delRow('clauses',${i})">✕</button></td></tr>`).join("")||`<tr><td colspan="5" class="hint">No clauses yet.</td></tr>`}
+function variance(c){const b=[c.b1,c.b2].map(parseFloat).filter(x=>!isNaN(x)&&x>0);if(!b.length||!n(c.rate))return null;const avg=b.reduce((a,x)=>a+x,0)/b.length;return(n(c.rate)-avg)/avg*100}
+function renderCosts(){document.getElementById("costBody").innerHTML=S.costs.map((c,i)=>{const v=variance(c);return `<tr>
+ <td><input data-l="costs" data-i="${i}" data-k="item" value="${esc(c.item)}"></td><td><input data-l="costs" data-i="${i}" data-k="unit" value="${esc(c.unit)}"></td>
+ <td><input type="number" data-l="costs" data-i="${i}" data-k="qty" value="${esc(c.qty)}"></td><td><input type="number" data-l="costs" data-i="${i}" data-k="rate" value="${esc(c.rate)}"></td>
+ <td class="num" id="amt${i}">${fmt(n(c.qty)*n(c.rate))}</td>
+ <td><select data-l="costs" data-i="${i}" data-k="src"><option value="">—</option>${SRC.map(s=>`<option${s===c.src?" selected":""}>${s}</option>`).join("")}</select></td>
+ <td><input data-l="costs" data-i="${i}" data-k="srcRef" value="${esc(c.srcRef)}" placeholder="BOQ 4.2 / PCR-012"></td><td>${evSelect(c.ev,"costs",i,"ev")}</td>
+ <td><input type="number" data-l="costs" data-i="${i}" data-k="b1" value="${esc(c.b1)}"></td><td><input type="number" data-l="costs" data-i="${i}" data-k="b2" value="${esc(c.b2)}"></td>
+ <td id="var${i}">${varFlag(v)}</td><td><button class="sm del" onclick="delRow('costs',${i})">✕</button></td></tr>`}).join("")||`<tr><td colspan="12" class="hint">No cost lines yet.</td></tr>`}
+function varFlag(v){return v===null?"":`<span class="flag ${Math.abs(v)>10?"w":"g"}">${v>0?"+":""}${v.toFixed(1)}%</span>`}
+function calc(){const sub=S.costs.reduce((a,c)=>a+n(c.qty)*n(c.rate),0),ohp=sub*n(S.meta.ohp)/100,cont=(sub+ohp)*n(S.meta.contPct)/100,net=sub+ohp+cont,vat=net*n(S.meta.vat)/100;
+ const cum=n(S.log.prevCumulative)+net;return{sub,ohp,cont,net,vat,total:net+vat,cum,remaining:S.log.budget?n(S.log.budget)-cum:null}}
+function renderTotals(){const t=calc(),c=S.meta.currency||"";const r=(l,v,cls="")=>`<div class="${cls}">${l}</div><div class="num ${cls}">${c} ${fmt(v)}</div>`;
+ document.getElementById("totals").innerHTML=`<div class="totals">${r("Direct cost",t.sub)}${r(`OH&P (${n(S.meta.ohp)}%)`,t.ohp)}${r(`Contingency (${n(S.meta.contPct)}%)`,t.cont)}${r("Net PCR value",t.net,"big")}${r(`VAT (${n(S.meta.vat)}%)`,t.vat)}${r("Total incl. VAT",t.total,"big")}${S.log.prevCumulative?r("Cumulative PCRs (net)",t.cum):""}${t.remaining!==null?r("Remaining budget",t.remaining):""}</div>`}
+function renderAppr(){document.getElementById("apprBody").innerHTML=S.approvals.map((a,i)=>`<tr><td><input data-l="approvals" data-i="${i}" data-k="role" value="${esc(a.role)}"></td><td><input data-l="approvals" data-i="${i}" data-k="name" value="${esc(a.name)}"></td><td><input data-l="approvals" data-i="${i}" data-k="org" value="${esc(a.org)}"></td><td><button class="sm del" onclick="delRow('approvals',${i})">✕</button></td></tr>`).join("")}
+function renderLib(){document.getElementById("libBody").innerHTML=LIB.map((r,i)=>`<tr>${["item","unit","rate","pcr","date","notes"].map(k=>`<td><input ${k==="rate"?'type="number"':k==="date"?'type="date"':""} data-lib="${i}" data-k="${k}" value="${esc(r[k])}"></td>`).join("")}<td><button class="sm del" onclick="LIB.splice(${i},1);saveLib();renderLib()">✕</button></td></tr>`).join("")||`<tr><td colspan="7" class="hint">No rates yet. Add rates from approved PCRs or import the team's library file.</td></tr>`}
+
+/* editing */
+document.addEventListener("input",e=>{const el=e.target;
+ if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p.startsWith("notice"))renderNotice();if(p.startsWith("meta.")||p.startsWith("log."))tab==="costs"&&renderTotals();return}
+ if(el.dataset.lib!==undefined){LIB[+el.dataset.lib][el.dataset.k]=el.value;saveLib();return}
+ if(el.dataset.l){const L=el.dataset.l,i=+el.dataset.i,k=el.dataset.k;S[L][i][k]=el.value;persist();
+  if(L==="costs"){const c=S.costs[i];document.getElementById("amt"+i).textContent=fmt(n(c.qty)*n(c.rate));document.getElementById("var"+i).innerHTML=varFlag(variance(c));renderTotals()}
+  if(L==="evidence"&&(k==="cat"||k==="date")&&e.type!=="input")renderEvidence()}});
+document.addEventListener("change",e=>{const el=e.target;if(el.dataset.l==="evidence"&&(el.dataset.k==="cat"||el.dataset.k==="date")){renderEvidence();renderNav()}});
+function addRow(L){S[L].push({id:uid()});persist();renderTab();renderNav()}
+async function delRow(L,i){if(L==="evidence"&&!await ask("Remove this screenshot?"))return;const id=S[L][i].id;S[L].splice(i,1);if(L==="evidence")[...S.clauses,...S.costs].forEach(r=>{if(r.ev===id)r.ev=""});persist();renderTab();renderNav()}
+function zoom(src){const z=document.getElementById("zoom");z.querySelector("img").src=src;z.style.display="flex"}
+
+/* screenshots */
+function readImg(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const max=1800;if(img.width<=max)return res(r.result);const cv=document.createElement("canvas");cv.width=max;cv.height=Math.round(img.height*max/img.width);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);res(cv.toDataURL("image/png"))};img.src=r.result};r.readAsDataURL(file)})}
+async function addFiles(files){const cat=document.getElementById("evCat")?.value||"other";let k=0;for(const f of files){if(!f.type.startsWith("image/"))continue;S.evidence.push({id:uid(),cat,img:await readImg(f),date:"",desc:f.name&&f.name!=="image.png"?f.name.replace(/\.[^.]+$/,""):""});k++}
+ if(k){persist();renderEvidence();renderNav();toast(`${k} screenshot${k>1?"s":""} added`)}}
+document.addEventListener("paste",e=>{if(tab!=="evidence")return;const fs=[...(e.clipboardData?.items||[])].filter(i=>i.type.startsWith("image/")).map(i=>i.getAsFile());if(fs.length){e.preventDefault();addFiles(fs)}});
+const drop=document.getElementById("drop");["dragover","dragenter"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("hot")}));["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("hot")}));drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+
+/* rate library */
+function saveLib(){try{localStorage.setItem("pcr_rate_lib",JSON.stringify(LIB))}catch(e){}}
+function addLib(){LIB.push({});saveLib();renderLib()}
+function exportLib(){dl(JSON.stringify(LIB,null,1),"application/json","PCR rate library.json")}
+function importLib(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const a=JSON.parse(t);if(!Array.isArray(a))throw 0;const key=r=>[r.item,r.unit,r.rate,r.pcr].join("|"),have=new Set(LIB.map(key));let k=0;a.forEach(r=>{if(!have.has(key(r))){LIB.push(r);k++}});saveLib();renderLib();toast(`${k} rate(s) imported`)}catch(e){toast("That file is not a rate library.")}});inp.value=""}
+async function pickFromLib(){if(!LIB.length){toast("The rate library is empty. Add rates in the Rate library tab.");return}
+ const m=document.getElementById("modal");const p=ask("Tick the approved rates to add:");
+ m.querySelector(".body").innerHTML=LIB.map((r,i)=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink);margin:6px 0"><input type="checkbox" value="${i}" style="width:auto"> ${esc(r.item||"?")} · ${esc(r.rate||"?")} / ${esc(r.unit||"?")} <span style="color:var(--muted)">${esc(r.pcr||"")}</span></label>`).join("");
+ const boxes=[...m.querySelectorAll(".body input")];if(!await p)return;
+ boxes.filter(b=>b.checked).forEach(b=>{const r=LIB[+b.value];S.costs.push({id:uid(),item:r.item,unit:r.unit,rate:r.rate,src:"Approved PCR",srcRef:[r.pcr,r.date].filter(Boolean).join(", ")})});persist();renderCosts();renderTotals();renderNav()}
+
+/* quality check */
+function checks(){const out=[],{map}=appendix(),B=(m)=>out.push(["b",m]),W=(m)=>out.push(["w",m]),G=(m)=>out.push(["g",m]);
+ [["meta.project","Project name"],["meta.pcrNo","PCR number"],["meta.contract","Contract / package"],["text.summary","Summary"],["text.justification","Justification"],["text.scopeIn","Scope included"]].forEach(([p,l])=>{if(!String(get(p)||"").trim())B(`${l} is empty.`)});
+ const N=S.notice,per=n(N.periodDays)||28;
+ if(!N.eventDate)W("No event date entered, so the notice period can't be checked.");
+ else if(N.noticeDate){const d=Math.round((new Date(N.noticeDate)-new Date(N.eventDate))/864e5);d>per?B(`Notice was given ${d} days after the event (period ${per} days). Explain this in the justification.`):G(`Notice given within ${per} days.`)}
+ else B("No notice date recorded. Give notice or record it before submitting.");
+ if(!S.clauses.length)B("No contract clauses cited.");
+ S.clauses.forEach(c=>{if(!c.ev)W(`Clause ${c.no||"(no number)"} has no screenshot linked.`)});
+ if(!S.costs.length)W("No cost lines entered.");
+ S.costs.forEach((c,i)=>{const l=c.item||`Line ${i+1}`;if(!c.src)B(`"${l}" has no rate source.`);else if(c.src==="Estimate")W(`"${l}" is an estimate. Back it with a quote, approved PCR rate or benchmark if possible.`);
+  if(c.src==="Approved PCR"&&!c.srcRef)W(`"${l}" uses an approved PCR rate but doesn't say which PCR.`);
+  if(!c.ev&&c.src!=="Contract BOQ")W(`"${l}" has no evidence linked.`);
+  const v=variance(c);if(v!==null&&Math.abs(v)>10)W(`"${l}" is ${v.toFixed(1)}% away from the benchmark average. Explain the difference.`);
+  if(!n(c.qty)||!n(c.rate))W(`"${l}" is missing a quantity or rate.`)});
+ const text=Object.values(S.text).join(" ")+" "+(S.time.activities||"");
+ const cited=new Set([...S.clauses,...S.costs].map(r=>r.ev).filter(Boolean));
+ S.evidence.forEach(e=>{const r=map[e.id];if(!cited.has(e.id)&&!new RegExp("\\b"+r+"\\b").test(text))W(`Appendix ${r} isn't referred to anywhere in the PCR.`);if(!e.desc)W(`Appendix ${r} has no description.`);if(e.cat==="corr"&&!e.date)W(`Email ${r} has no date, so it can't be placed in the chronology.`)});
+ (text.match(/\b[A-H]\d{1,2}\b/g)||[]).forEach(r=>{if(!Object.values(map).includes(r))B(`The text refers to ${r}, but there is no appendix ${r}.`)});
+ if(S.time.critical==="Yes"&&!S.time.eotDays)W("Change is on the critical path but no extension of time is entered.");
+ if(!S.text.alternatives)W("No alternatives considered.");if(!S.text.notApproved)W("Impact if not approved is empty.");
+ if(!S.approvals.some(a=>a.name))W("No approver names entered.");
+ const t=calc();if(t.remaining!==null&&t.remaining<0)W(`This PCR takes cumulative changes ${S.meta.currency} ${fmt(-t.remaining)} over the available budget.`);
+ const seen=new Set();out.forEach(o=>seen.add(o[1]));return[...new Map(out.map(o=>[o[1],o])).values()]}
+function renderQA(){const c=checks(),b=c.filter(x=>x[0]==="b").length,w=c.filter(x=>x[0]==="w").length;
+ document.getElementById("qa").innerHTML=`<p><b>${b}</b> to fix · <b>${w}</b> to review</p><ul>${c.sort((x,y)=>"bwg".indexOf(x[0])-"bwg".indexOf(y[0])).map(([k,m])=>`<li class="${k}">${esc(m)}</li>`).join("")}</ul>`}
+
+/* document */
+function para(v){return v?`<p>${esc(v)}</p>`:`<p style="color:#888">—</p>`}
+function docHTML(withImages=true){const M=S.meta,T=S.text,{groups,map}=appendix(),t=calc(),cur=M.currency||"";
+ const corr=(groups.find(g=>g.name==="Correspondence")||{items:[]}).items;
+ const N=S.notice;let notice="";if(N.eventDate){notice=`Event / instruction date: ${N.eventDate}. `+(N.noticeDate?`Notice given on ${N.noticeDate}${N.ref?` (ref. ${N.ref})`:""}, ${Math.round((new Date(N.noticeDate)-new Date(N.eventDate))/864e5)} days after the event; contract period ${n(N.periodDays)||28} days.`:"Notice not yet recorded.")}
+ const mrow=(a,b,c,d)=>`<tr><td>${a}</td><td>${esc(b)}</td><td>${c}</td><td>${esc(d)}</td></tr>`;
+ let h=`<h1>Project Change Request</h1><div style="color:#444;margin-bottom:10px">${esc(M.pcrNo||"PCR-___")} · Rev ${esc(M.rev)} · ${esc(M.date)}</div>
+ <table class="meta">${mrow("Project",M.project,"PCR no.",M.pcrNo)}${mrow("Contract",M.contract,"Form of contract",M.contractForm)}${mrow("Client",M.client,"Engineer / PM",M.engineer)}${mrow("Type of change",M.changeType,"Prepared by",M.originator)}${mrow("Net value",`${cur} ${fmt(t.net)}`,"Time impact",S.time.eotDays?`${S.time.eotDays} days EOT`:"No extension of time claimed")}</table>
+ <h2>1. Summary</h2>${para(T.summary)}
+ <h2>2. Background and chronology</h2>${para(T.background)}`;
+ if(corr.length)h+=`<table><tr><th style="width:12%">Date</th><th style="width:26%">From / to</th><th>Summary</th><th style="width:8%">Ref.</th></tr>${corr.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.from)}</td><td>${esc(e.desc)}</td><td>${map[e.id]}</td></tr>`).join("")}</table>`;
+ h+=`<h2>3. Description of change</h2><b>Included</b>${para(T.scopeIn)}<b>Excluded</b>${para(T.scopeOut)}
+ <h2>4. Justification</h2>${para(T.justification)}
+ <h2>5. Contractual basis</h2>`;
+ h+=S.clauses.length?`<table><tr><th style="width:10%">Clause</th><th style="width:25%">Title</th><th>Relevance</th><th style="width:8%">Ref.</th></tr>${S.clauses.map(c=>`<tr><td>${esc(c.no)}</td><td>${esc(c.title)}</td><td>${esc(c.supports)}</td><td>${map[c.ev]||""}</td></tr>`).join("")}</table>`:para("");
+ if(notice)h+=`<p><b>Notice:</b> ${esc(notice)}</p>`;
+ h+=`<h2>6. Cost</h2>`;
+ if(S.costs.length){h+=`<table><tr><th>Item</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount (${esc(cur)})</th><th>Rate source</th><th>Ref.</th></tr>${S.costs.map(c=>`<tr><td>${esc(c.item)}</td><td>${esc(c.unit)}</td><td class="r">${esc(c.qty)}</td><td class="r">${fmt(c.rate)}</td><td class="r">${fmt(n(c.qty)*n(c.rate))}</td><td>${esc([c.src,c.srcRef].filter(Boolean).join(": "))}</td><td>${map[c.ev]||""}</td></tr>`).join("")}`;
+  const tr=(l,v,b)=>`<tr><td colspan="4" class="r">${b?"<b>":""}${l}${b?"</b>":""}</td><td class="r">${b?"<b>":""}${fmt(v)}${b?"</b>":""}</td><td colspan="2"></td></tr>`;
+  h+=tr("Direct cost",t.sub)+(n(M.ohp)?tr(`Overheads &amp; profit ${n(M.ohp)}%${M.ohpBasis?" ("+esc(M.ohpBasis)+")":""}`,t.ohp):"")+(n(M.contPct)?tr(`Contingency ${n(M.contPct)}%`,t.cont):"")+tr("Net PCR value",t.net,1)+tr(`VAT ${n(M.vat)}%`,t.vat)+tr("Total including VAT",t.total,1)+`</table>`;
+  const bl=S.costs.filter(c=>variance(c)!==null);if(bl.length)h+=`<b>Benchmarking</b><table><tr><th>Item</th><th class="r">Proposed rate</th><th class="r">Benchmark 1</th><th class="r">Benchmark 2</th><th class="r">Variance</th></tr>${bl.map(c=>`<tr><td>${esc(c.item)}</td><td class="r">${fmt(c.rate)}</td><td class="r">${c.b1?fmt(c.b1):"—"}</td><td class="r">${c.b2?fmt(c.b2):"—"}</td><td class="r">${variance(c).toFixed(1)}%</td></tr>`).join("")}</table>`;
+  if(S.log.prevCumulative||S.log.budget)h+=`<p>Approved PCRs to date${S.log.count?` (${esc(S.log.count)})`:""}: ${cur} ${fmt(S.log.prevCumulative)}. Cumulative including this PCR: ${cur} ${fmt(t.cum)}.${t.remaining!==null?` Remaining change budget: ${cur} ${fmt(t.remaining)}.`:""}</p>`}else h+=para("");
+ h+=`<h2>7. Time impact</h2><p>Critical path: ${esc(S.time.critical)}. Extension of time: ${S.time.eotDays?esc(S.time.eotDays)+" days":"none claimed"}.${S.time.progRef?" Programme: "+esc(S.time.progRef)+".":""}</p>${S.time.activities?para(S.time.activities):""}
+ <h2>8. Other impacts, alternatives and risk</h2><b>Alternatives considered</b>${para(T.alternatives)}<b>Impact if not approved</b>${para(T.notApproved)}<b>Other impacts</b>${para(T.otherImpacts)}<b>Risks and mitigation</b>${para(T.risks)}
+ <h2>9. Assumptions and exclusions</h2><b>Assumptions</b>${para(T.assumptions)}<b>Exclusions</b>${para(T.exclusions)}
+ <h2>10. Recommendation</h2>${para(T.recommendation)}
+ <h2>11. Approvals</h2><table class="sig"><tr><th>Role</th><th>Name</th><th>Organisation</th><th style="width:22%">Signature</th><th style="width:14%">Date</th></tr>${S.approvals.map(a=>`<tr><td>${esc(a.role)}</td><td>${esc(a.name)}</td><td>${esc(a.org)}</td><td></td><td></td></tr>`).join("")}</table>`;
+ if(groups.length){h+=`<h2>Appendix index</h2><table><tr><th style="width:8%">Ref.</th><th style="width:22%">Appendix</th><th style="width:12%">Date</th><th>Description</th></tr>${groups.map(g=>g.items.map(e=>`<tr><td>${map[e.id]}</td><td>${g.letter}: ${esc(g.name)}</td><td>${esc(e.date)}</td><td>${esc([e.from,e.desc].filter(Boolean).join(" · "))}</td></tr>`).join("")).join("")}</table>`;
+  if(withImages)groups.forEach(g=>g.items.forEach(e=>{h+=`<div class="app"><h2>Appendix ${map[e.id]}: ${esc(g.name)}</h2><p>${esc([e.date,e.from,e.desc].filter(Boolean).join(" · "))}</p><img src="${e.img}"></div>`}))}
+ return h}
+function renderDoc(){document.getElementById("doc").innerHTML=docHTML(true)}
+function downloadWord(){const css=`body{font-family:Calibri,Arial;font-size:11pt}h1{font-size:18pt}h2{font-size:13pt;color:#0f3d3d;border-bottom:1px solid #0f6e6e}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px;font-size:10pt;vertical-align:top}th{background:#e9eef2}.r{text-align:right}p{white-space:pre-wrap}`;
+ const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>${css}</style></head><body>${docHTML(false)}<p><i>Appendix screenshots are in the PDF version.</i></p></body></html>`;
+ dl("﻿"+html,"application/msword",`${safe(S.meta.pcrNo||"PCR")}.doc`)}
+
+/* files */
+const safe=s=>String(s).replace(/[^\w .-]+/g,"-").trim()||"PCR";
+let DLS=null;const HOSTED=!!(window.claude&&window.claude.use);
+if(HOSTED)window.claude.use("downloads").then(d=>DLS=d).catch(()=>{});
+async function dl(text,type,name){if(HOSTED){if(!DLS){toast("Downloads aren't available here. Use the offline file.");return false}try{await DLS.save({filename:name,data:text});return true}catch(e){toast("Download cancelled.");return false}}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return true}
+function printDoc(){renderDoc();if(!HOSTED){window.print();return}
+ const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
+ const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(S.meta.pcrNo||"PCR")}</title><style>${css} body{background:#fff}#doc{border:0}</style></head><body><div id="doc">${docHTML(true)}</div><script>window.onload=()=>window.print()<\/script></body></html>`;
+ dl(html,"text/html",`${safe(S.meta.pcrNo||"PCR")} print.html`).then(ok=>ok&&toast("Open the downloaded file and it will print. Choose Save as PDF."))}
+function ask(msg){return new Promise(res=>{const m=document.getElementById("modal");m.querySelector(".msg").textContent=msg;m.querySelector(".body").innerHTML="";m.style.display="flex";
+ m.querySelector(".ok").onclick=()=>{m.style.display="none";res(true)};m.querySelector(".no").onclick=()=>{m.style.display="none";res(false)}})}
+function saveFile(){dl(JSON.stringify({type:"pcr-builder",v:1,pcr:S}),"application/json",`${safe(S.meta.pcrNo||"PCR draft")}.json`);toast("Saved. Keep this file to reopen or share the draft.")}
+function loadFile(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(d.type!=="pcr-builder")throw 0;S=Object.assign(blank(),d.pcr);persist();go(tab);toast("PCR opened")}catch(e){toast("That file isn't a PCR Builder file.")}});inp.value=""}
+async function newPCR(){if(!await ask("Start a new PCR? Save the current one first if you need it."))return;S=blank();persist();go("details")}
+
+go("details");
+</script>
+</body>
+</html>
