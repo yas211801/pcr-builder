@@ -176,6 +176,11 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
   <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".csv,.txt" hidden onchange="importVendors(this)"></div></div>
 </section>
 
+<section class="tab" id="tab-copilot">
+ <div class="card"><h2>Use Copilot for the thinking</h2><p class="hint">Each prompt below is filled in with this PCR's details. Open Microsoft 365 Copilot, attach the files listed, paste the prompt, then bring the answer back into the Contract or Justification tab. Always check Copilot's clause numbers and quotes against the contract before using them.</p></div>
+ <div id="cpList"></div>
+</section>
+
 <section class="tab" id="tab-output">
  <div class="card noprint"><h2>Quality check</h2><p class="hint">Fix the red items before submitting. Amber items are worth a second look.</p><div class="qa" id="qa"></div></div>
  <div class="card noprint"><div class="row"><button class="pri" onclick="printDoc()">Print / Save as PDF</button><button onclick="downloadWord()">Download Word (.doc)</button><span class="hint" style="margin:0">PDF keeps the screenshots. Use the Word file to paste text into your own template.</span></div></div>
@@ -188,7 +193,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 <div id="modal" style="position:fixed;inset:0;background:rgba(10,15,20,.5);display:none;align-items:center;justify-content:center;z-index:11"><div class="card" style="max-width:460px;width:92%;max-height:80vh;overflow:auto"><p class="msg" style="margin-top:0;font-weight:600"></p><div class="body"></div><div class="row" style="justify-content:flex-end;margin-top:12px"><button class="no">Cancel</button><button class="pri ok">OK</button></div></div></div>
 
 <script>
-const TABS=[["details","Details"],["narrative","Justification"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["impacts","Time & impacts"],["approvals","Approvals"],["library","Rate library"],["output","Check & output"],["settings","Settings"]];
+const TABS=[["details","Details"],["narrative","Justification"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["impacts","Time & impacts"],["approvals","Approvals"],["library","Rate library"],["copilot","Copilot prompts"],["output","Check & output"],["settings","Settings"]];
 const CATS=[["contract","Contract clauses"],["corr","Correspondence"],["quote","Quotations & cost back-up"],["prior","Previously approved PCRs"],["bench","Benchmarks"],["prog","Programme"],["draw","Drawings & photos"],["other","Other"]];
 const SRC=["Contract BOQ","Approved PCR","Quotation","Benchmark","Estimate"];
 const META=[["pcrNo","PCR number"],["project","Project name"],["rev","Revision","0"],["date","Date","","date"],["vendor","Vendor"],["contract","Contract ref."],["scope","Scope / contract title"],["changeType","Type of change","","sel",["Variation (client instruction)","Scope addition","Scope omission","Design change","Value engineering","Unforeseen condition","Change in law","Other"]],["currency","Currency","SAR"]];
@@ -244,6 +249,7 @@ function renderTab(){
  if(tab==="costs"){renderCosts();renderTotals()}
  if(tab==="approvals")renderAppr();
  if(tab==="library")renderLib();
+ if(tab==="copilot")renderCopilot();
  if(tab==="settings")document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded.";
  if(tab==="output"){renderQA();renderDoc()}
 }
@@ -334,6 +340,83 @@ async function pickFromLib(){if(!LIB.length){toast("The rate library is empty. A
  m.querySelector(".body").innerHTML=LIB.map((r,i)=>`<label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink);margin:6px 0"><input type="checkbox" value="${i}" style="width:auto"> ${esc(r.item||"?")} · ${esc(r.rate||"?")} / ${esc(r.unit||"?")} <span style="color:var(--muted)">${esc(r.pcr||"")}</span></label>`).join("");
  const boxes=[...m.querySelectorAll(".body input")];if(!await p)return;
  boxes.filter(b=>b.checked).forEach(b=>{const r=LIB[+b.value];S.costs.push({id:uid(),item:r.item,unit:r.unit,rate:r.rate,src:"Approved PCR",srcRef:[r.pcr,r.date].filter(Boolean).join(", ")})});persist();renderCosts();renderTotals();renderNav()}
+
+/* copilot prompts */
+function ctx(){const M=S.meta,T=S.text,{map}=appendix(),t=calc();
+ const ev=S.evidence.map(e=>`${map[e.id]} ${[e.date,e.from,e.desc].filter(Boolean).join(" | ")}`).join("\n")||"(none added yet)";
+ return{who:`Vendor: ${M.vendor||"[vendor]"}\nContract ref: ${M.contract||"[contract ref]"}\nScope: ${M.scope||"[scope]"}\nPCR: ${M.pcrNo||"[PCR no.]"} ${M.project?"- "+M.project:""}\nType of change: ${M.changeType||""}`,
+  what:T.summary||T.background||"[describe the change in 2-3 lines]",ev,cost:S.costs.length?S.costs.map(c=>`${c.item||""} | ${c.unit||""} | ${c.qty||""} | ${c.rate||""} | ${fmt(n(c.qty)*n(c.rate))} | ${[c.src,c.srcRef].filter(Boolean).join(" ")}`).join("\n")+`\nNet ${M.currency} ${fmt(t.net)}; total incl. tax ${M.currency} ${fmt(t.total)}`:"[paste the cost table or attach the vendor's cost submission]",
+  time:S.time.eotDays?`${S.time.eotDays} days EOT claimed; critical path: ${S.time.critical}`:"[time impact, if any]"}}
+const PROMPTS=[
+ ["Find the contract clauses","Attach: the full contract and any amendments.",c=>`You are a senior contracts manager reviewing a Project Change Request (PCR).
+
+${c.who}
+
+The change:
+${c.what}
+
+Using ONLY the attached contract and amendments, identify every clause that supports or affects this change. Cover:
+1. Right to instruct or agree a change / variation
+2. Entitlement to an extension of time (which delay grounds qualify)
+3. Entitlement to additional cost (rework, prolongation, additional services) - separate from time
+4. How the change is valued (rates, charge-out tables, fee schedules)
+5. Notice and claim requirements, including any time limits
+6. Payment, VAT and WHT treatment
+7. Anything that limits or weakens the claim (caps, exclusions, vendor-risk items)
+
+Return a table: Clause no. | Page | Heading | Key wording (max 25 words, quoted exactly) | What it supports | Strength (Strong / Supporting / Risk).
+Then list any point above where the contract has no clear clause.
+Do not invent clause numbers or wording. If you are unsure, say so.`],
+ ["Write the change justification","Attach: the PM instruction, emails, letters and the vendor's claim. Also attach the clause table from the first prompt.",c=>`Write the "Change Justification" section of a SEVEN Project Change Request.
+
+${c.who}
+
+The change:
+${c.what}
+
+Time impact: ${c.time}
+
+Evidence (cite these references in the text):
+${c.ev}
+
+Requirements:
+- Formal, concise, third person, in the style of a corporate change committee paper.
+- Answer both questions: why is it changing, and why was it not tendered.
+- If there are delays, list them as delay events: "DE-01 - [title] ([n] days)" with a two-line cause each, numbered consecutively.
+- State the cumulative effect on the deliverables and on the contract completion date.
+- Explain what drives the cost and link it to the delay events or scope.
+- Cite the contract clauses that give entitlement to time and to cost.
+- Cite evidence by its reference, e.g. (Appendix B2).
+- Keep days, dates and amounts consistent everywhere. If the evidence contradicts itself, list the conflicts after the text instead of choosing one.
+- Maximum 350 words.`],
+ ["Explain the commercial tables","Attach: the vendor's cost submission and the contract rate table, if not pasted below.",c=>`Prepare the "Commercial Evaluation Detail" narrative for a SEVEN Project Change Request.
+
+${c.who}
+
+Cost lines (item | unit | qty | rate | amount | rate source):
+${c.cost}
+
+Do the following:
+1. Check the arithmetic: every row multiplies out and every breakdown sums exactly to the total. List any error.
+2. Check each rate against the attached contract rate table, and that each designation matches the contract grade name exactly.
+3. Propose summary tables (e.g. by phase, by discipline, by resource) that all tie to the same total, with a short matrix showing how they reconcile.
+4. Under each table, write 2-4 sentences: what it shows, the main cost drivers with amounts and % share, how it links to the change, and where the rates come from.
+5. Write a 3-sentence "Commercial Evaluation Summary" stating who reviewed the effort, the rate basis, the total (state incl./excl. WHT and VAT), and whether benchmarking was applied and why.`],
+ ["Review the draft PCR","Attach: the full draft PCR (PDF or PowerPoint).",c=>`Act as the Change Committee reviewer for this draft Project Change Request (${S.meta.pcrNo||"PCR"}, ${S.meta.vendor||"vendor"}).
+
+Check and report every issue in a table: Page | Issue | Why it matters | Suggested fix.
+Check:
+- Every total, breakdown and percentage adds up to the cent, and the same figures appear on every page (summary, PCR impact panel, commercial, budget reconciliation, contract change summary, approval wording).
+- Days and dates are consistent (delay events, deliverable impact, contract impact, completion dates) and the arithmetic between them is explained.
+- Delay events are numbered consecutively and responsibility (Vendor / SEVEN / third party) is stated.
+- Contract clauses are cited for entitlement to time AND to cost, not only the rates.
+- "Why was it not tendered" is answered.
+- Resource designations match the contract rate table.
+- Every appendix is referenced in the text and every reference has an appendix.
+- Terminology is consistent.
+Finish with the 5 questions the committee is most likely to ask, each with a suggested answer.`]];
+function renderCopilot(){const c=ctx();document.getElementById("cpList").innerHTML=PROMPTS.map(([t,att,f],i)=>`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${i+1}. ${t}</h2><button class="pri sm" onclick="copyPrompt(${i})">Copy prompt</button></div><p class="hint" style="margin:6px 0 8px">${att}</p><textarea id="cp${i}" style="min-height:180px;font-size:12.5px">${esc(f(c))}</textarea></div>`).join("")}
+async function copyPrompt(i){const ta=document.getElementById("cp"+i);try{await navigator.clipboard.writeText(ta.value);toast("Copied. Paste it into Copilot.")}catch(e){ta.select();try{document.execCommand("copy");toast("Copied. Paste it into Copilot.")}catch(_){toast("Select the text and copy it manually.")}}}
 
 /* quality check */
 function checks(){const out=[],{map}=appendix(),B=(m)=>out.push(["b",m]),W=(m)=>out.push(["w",m]),G=(m)=>out.push(["g",m]);
