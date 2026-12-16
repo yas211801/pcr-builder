@@ -71,6 +71,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:8px;display:none;z-index:12}
 .tab{display:none}
 #costHead th{white-space:normal;vertical-align:bottom}
+.card.hot{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -111,19 +112,20 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 </section>
 
 <section class="tab" id="tab-evidence">
- <div class="card">
+  <div class="card">
   <h2>Evidence and appendices</h2>
-  <p class="hint">Choose where the next screenshot goes, then <b>paste (Ctrl+V)</b>, drag in, or choose files. Appendices are numbered by the number you give them; several screenshots with the same number become pages (1/3), (2/3)...</p>
-  <div class="grid" style="margin-bottom:10px">
-   <div><label>Use on slide</label><select id="evUse"></select></div>
-   <div><label>Appendix no.</label><input type="number" id="evApp" min="1" value="1"></div>
-   <div><label>Appendix title</label><input id="evGroup" list="appTitles" placeholder="e.g. Project Manager Instruction"></div>
-   <div style="align-self:end"><button onclick="document.getElementById('evFiles').click()">Choose files</button><input type="file" id="evFiles" accept="image/*" multiple hidden onchange="addFiles(this.files);this.value=''"></div>
-  </div>
+  <p class="hint">Add an appendix for each piece of evidence (e.g. Project Manager Instruction), then paste (Ctrl+V), drop or choose screenshots straight into it. Several screenshots in one appendix become pages (1/3), (2/3)... Screenshots for other slides (rate evidence, scope, approval route, budget) go in the box below.</p>
+  <div class="row"><button class="pri" onclick="addAppendix()">+ Add appendix</button><span class="sub2" id="pasteInfo"></span></div>
   <datalist id="appTitles"><option>Approved Aconex Workflow</option><option>Previous awarded EOTs</option><option>Project Manager Instruction</option><option>Vendor's Letter for Additional Cost</option><option>Contract Amendment Programme</option><option>Project Team's alignment</option><option>Correspondence</option><option>Contract Clauses</option><option>Quotation</option></datalist>
-  <div class="drop" id="drop">Paste a screenshot here (Ctrl+V) or drop image files</div>
  </div>
  <div id="evList"></div>
+ <div class="row" style="margin:-4px 0 16px"><button class="pri" onclick="addAppendix()">+ Add appendix</button></div>
+ <div class="card"><h2>Screenshots for other slides</h2>
+  <div class="row"><div style="min-width:280px"><label>Use on slide</label><select id="evUse"></select></div><div style="align-self:end"><button onclick="pickFiles({use:document.getElementById('evUse').value})">Choose files</button></div></div>
+  <div class="drop" id="drop" style="margin-top:10px" onclick="setTarget({use:document.getElementById('evUse').value})">Click here, then paste (Ctrl+V), or drop image files</div>
+  <div id="otherList"></div>
+ </div>
+
 </section>
 
 <section class="tab" id="tab-contract">
@@ -184,7 +186,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
    <div><label>PCR approval route (default)</label><div class="row"><button class="sm" onclick="pickSetImg('route')">Choose image</button><button class="sm del" onclick="clearSetImg('route')">Remove</button><span class="sub2" id="st-route"></span></div></div>
    <div><label>Chairman of the Change Committee</label><input id="st-chairName" oninput="setSet('chairName',this.value)"></div>
    <div><label>Chairman's title</label><input id="st-chairTitle" oninput="setSet('chairTitle',this.value)"></div>
-  </div><input type="file" id="setImgIn" accept="image/*" hidden></div>
+  </div><input type="file" id="setImgIn" accept="image/*" hidden><input type="file" id="evFiles" accept="image/*" multiple hidden></div>
 </section>
 
 </main>
@@ -234,7 +236,7 @@ var PCR = (function () {
   function appendixGroups(S) {
     var ev = (S.evidence || []).filter(function (e) { return (e.use || "appendix") === "appendix"; });
     var nums = []; ev.forEach(function (e) { var k = n(e.app) || 1; if (nums.indexOf(k) < 0) nums.push(k); }); nums.sort(function (a, b) { return a - b; });
-    return nums.map(function (k) { var items = ev.filter(function (e) { return (n(e.app) || 1) === k; }); return { no: k, title: (items.find(function (e) { return e.group; }) || {}).group || "Supporting Evidence", items: items }; });
+    return nums.map(function (k) { var items = ev.filter(function (e) { return (n(e.app) || 1) === k; }); var A = (S.appendices || []).find(function (x) { return n(x.no) === k; }); return { no: k, title: (A && A.title) || (items.find(function (e) { return e.group; }) || {}).group || "Supporting Evidence", items: items }; });
   }
   function refOf(S, e) {
     var u = e.use || "appendix";
@@ -630,10 +632,11 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 let SET={};try{SET=JSON.parse(localStorage.getItem("pcr_settings")||"{}")}catch(e){}
 function blank(){return{meta:{rev:"0",date:today(),currency:"SAR",wht:0,vat:0,ohp:0,contPct:0,changeType:"Extension of time",priceBasis:"Lump sum",qtyLabel:"Qty"},
  imp:{cashImpact:"No",atf:"No",funding:"Budget Available",approvalBody:"MC",vendorRole:"Consultant",targetDays:0},time:{},text:{},doa:{box1Role:"Chairman of the Change Committee",box2Role:"Management Committee",box2Name:"Management Committee",chairName:SET.chairName||"",chairTitle:SET.chairTitle||""},
- prev:[],delays:[],clauses:[],evidence:[],costs:[],sumTables:[],budget:"",approvals:[{id:uid(),role:"Prepared by"},{id:uid(),role:"Reviewed by"},{id:uid(),role:"Approved by"}]}}
+ prev:[],delays:[],clauses:[],evidence:[],appendices:[],costs:[],sumTables:[],budget:"",approvals:[{id:uid(),role:"Prepared by"},{id:uid(),role:"Reviewed by"},{id:uid(),role:"Approved by"}]}}
 function normalize(d){const b=blank();const o=Object.assign(b,d);["meta","imp","time","text","doa"].forEach(k=>o[k]=Object.assign(b[k]||{},d[k]||{}));
  const cats=["contract","corr","quote","prior","bench","prog","draw","other"];
- o.evidence=(o.evidence||[]).map(e=>e.use?e:Object.assign(e,{use:"appendix",app:cats.indexOf(e.cat)+1||8,group:e.group||"",caption:e.caption||e.desc||""}));
+ o.evidence=(o.evidence||[]).map(e=>(e.id=e.id||uid(),e)).map(e=>e.use?e:Object.assign(e,{use:"appendix",app:cats.indexOf(e.cat)+1||8,group:e.group||"",caption:e.caption||e.desc||""}));
+ if(!Array.isArray(d.appendices)){o.appendices=[];o.evidence.filter(e=>e.use==="appendix").forEach(e=>{const k=n(e.app)||1;if(!o.appendices.some(a=>a.no===k))o.appendices.push({id:uid(),no:k,title:e.group||""})})}
  o.costs=(o.costs||[]).map(c=>Object.assign({desig:c.unit||""},c));["prev","delays","clauses","sumTables","approvals"].forEach(k=>o[k]=o[k]||[]);return o}
 let S=blank(),LIB=[],tab="details";
 try{const s=localStorage.getItem("pcr_draft");if(s)S=normalize(JSON.parse(s))}catch(e){}
@@ -694,21 +697,42 @@ function renderDelays(){document.getElementById("delayBody").innerHTML=S.delays.
 function delaySum(){const el=document.getElementById("delaySum");if(!el)return;const t=S.delays.reduce((a,d)=>a+n(d.days),0);el.textContent=S.delays.length?`Delay events total ${t} days.${n(S.time.deliverableDays)&&t!==n(S.time.deliverableDays)?` Deliverable impact is ${n(S.time.deliverableDays)} days, so explain the difference in the text.`:""}`:""}
 
 /* evidence */
-function renderEvidence(){const u=document.getElementById("evUse");if(!u.options.length)u.innerHTML=USES.map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
- const el=document.getElementById("evList");if(!S.evidence.length){el.innerHTML=`<div class="card"><p class="hint" style="margin:0">Nothing added yet.</p></div>`;return}
- const block=(title,items)=>`<div class="card"><h2>${esc(title)}</h2>${items.map(e=>{const i=S.evidence.indexOf(e);return `<div class="ev"><img src="${e.img}" alt="" onclick="zoom(this.src)"><div>
-  <div class="row"><span class="ref">${esc(refOf(S,e))}</span>${cellSel("evidence",i,"use",e.use,USES)}<button class="sm del" onclick="delRow('evidence',${i})">Remove</button></div>
-  <div class="grid" style="margin-top:8px">${e.use==="appendix"?`<div><label>Appendix no.</label>${cellIn("evidence",i,"app",e.app,{type:"number"})}</div><div><label>Appendix title</label><input list="appTitles" data-l="evidence" data-i="${i}" data-k="group" value="${esc(e.group)}"></div>`:""}<div><label>Date</label>${cellIn("evidence",i,"date",e.date,{type:"date"})}</div></div>
-  <div style="margin-top:8px"><label>Caption on the slide (optional)</label>${cellIn("evidence",i,"caption",e.caption,{ph:"e.g. MEMO 512 awarding EOT 1 to 25-Jan-26"})}</div>
-  <div style="margin-top:8px"><label>What it proves (for your notes and Copilot)</label>${cellIn("evidence",i,"desc",e.desc)}</div></div></div>`}).join("")}</div>`;
- let h="";appendixGroups(S).forEach(g=>h+=block(`Appendix ${pad(g.no)} – ${g.title}`,g.items));
- USES.slice(1).forEach(([k,l])=>{const it=S.evidence.filter(e=>e.use===k);if(it.length)h+=block(l,it)});el.innerHTML=h}
+let target={use:"appendix",app:0};
+function apps(){return S.appendices.slice().sort((a,b)=>n(a.no)-n(b.no))}
+function setTarget(t){target=t;const info=document.getElementById("pasteInfo");if(info)info.textContent=t.use==="appendix"?`Pasting goes to Appendix ${pad(t.app)}.`:`Pasting goes to: ${USES.find(u=>u[0]===t.use)[1]}.`;document.querySelectorAll("[data-target]").forEach(el=>el.classList.toggle("hot",el.dataset.target===(t.use==="appendix"?"a"+t.app:t.use)))}
+function addAppendix(){const k=Math.max(0,...S.appendices.map(a=>n(a.no)))+1;S.appendices.push({id:uid(),no:k,title:""});persist();setTarget({use:"appendix",app:k});renderEvidence();setTimeout(()=>{const el=document.querySelector(`[data-apptitle="${k}"]`);if(el){el.focus();el.scrollIntoView({block:"center"})}},50)}
+async function delAppendix(k){const it=S.evidence.filter(e=>e.use==="appendix"&&n(e.app)===k);if(!await ask(it.length?`Remove Appendix ${pad(k)} and its ${it.length} screenshot(s)?`:`Remove Appendix ${pad(k)}?`))return;
+ const ids=new Set(it.map(e=>e.id));S.evidence=S.evidence.filter(e=>!ids.has(e.id));[...S.clauses,...S.costs].forEach(r=>{if(ids.has(r.ev))r.ev=""});S.appendices=S.appendices.filter(a=>n(a.no)!==k);persist();renderEvidence();renderNav()}
+function moveAppendix(k,d){const L=apps(),i=L.findIndex(a=>n(a.no)===k),j=i+d;if(j<0||j>=L.length)return;const A=L[i],B=L[j],ka=n(A.no),kb=n(B.no);
+ S.evidence.forEach(e=>{if(e.use!=="appendix")return;if(n(e.app)===ka)e.app=kb;else if(n(e.app)===kb)e.app=ka});A.no=kb;B.no=ka;persist();renderEvidence()}
+function renumber(){apps().forEach((a,i)=>{const old=n(a.no),nw=i+1;if(old!==nw){S.evidence.forEach(e=>{if(e.use==="appendix"&&n(e.app)===old)e._app=nw});a.no=nw}});S.evidence.forEach(e=>{if(e._app){e.app=e._app;delete e._app}});persist();renderEvidence()}
+function pickFiles(t){setTarget(t);const f=document.getElementById("evFiles");f.onchange=()=>{addFiles(f.files,t);f.value=""};f.click()}
+function itemCard(e){const i=S.evidence.indexOf(e);return `<div class="ev"><img src="${e.img}" alt="" onclick="zoom(this.src)"><div>
+  <div class="row"><span class="ref">${esc(refOf(S,e))}</span>${cellSel("evidence",i,"use",e.use,USES)}${e.use==="appendix"?`<select data-l="evidence" data-i="${i}" data-k="app" aria-label="Move to appendix">${apps().map(a=>`<option value="${a.no}"${n(a.no)===n(e.app)?" selected":""}>Appendix ${pad(a.no)}${a.title?" – "+esc(a.title):""}</option>`).join("")}</select>`:""}<button class="sm del" onclick="delRow('evidence',${i})">Remove</button></div>
+  <div class="grid" style="margin-top:8px"><div><label>Date</label>${cellIn("evidence",i,"date",e.date,{type:"date"})}</div><div><label>Caption on the slide (optional)</label>${cellIn("evidence",i,"caption",e.caption,{ph:"e.g. MEMO 512 awarding EOT 1 to 25-Jan-26"})}</div></div>
+  <div style="margin-top:8px"><label>What it proves (for your notes and Copilot)</label>${cellIn("evidence",i,"desc",e.desc)}</div></div></div>`}
+function renderEvidence(){const u=document.getElementById("evUse");if(!u.options.length)u.innerHTML=USES.slice(1).map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
+ const L=apps();let h=L.map((a,ai)=>{const k=n(a.no),it=S.evidence.filter(e=>e.use==="appendix"&&n(e.app)===k);return `<div class="card" data-target="a${k}">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Appendix ${pad(k)}</h2><div class="row"><button class="sm" onclick="moveAppendix(${k},-1)" ${ai?"":"disabled"} aria-label="Move up">↑</button><button class="sm" onclick="moveAppendix(${k},1)" ${ai<L.length-1?"":"disabled"} aria-label="Move down">↓</button><button class="sm del" onclick="delAppendix(${k})">Remove appendix</button></div></div>
+  <div style="margin:8px 0"><label>Appendix title</label><input list="appTitles" data-apptitle="${k}" value="${esc(a.title)}" placeholder="e.g. Project Manager Instruction"></div>
+  <div class="row"><button class="sm" onclick="pickFiles({use:'appendix',app:${k}})">Add screenshots</button><button class="sm" onclick="setTarget({use:'appendix',app:${k}});toast('Now press Ctrl+V to paste into Appendix ${pad(k)}')">Paste here</button><span class="sub2">${it.length} screenshot(s)${it.length?"":" yet. You can also drop images on this card."}</span></div>
+  ${it.map(itemCard).join("")}</div>`}).join("");
+ if(!L.length)h=`<div class="card"><p class="hint" style="margin:0">No appendices yet. Press <b>+ Add appendix</b> to start.</p></div>`;
+ const gaps=L.some((a,i)=>n(a.no)!==i+1);if(gaps)h=`<div class="card" style="background:var(--warnbg)"><div class="row">The appendix numbers have gaps.<button class="sm" onclick="renumber()">Renumber 01, 02, 03…</button></div></div>`+h;
+ document.getElementById("evList").innerHTML=h;
+ document.getElementById("otherList").innerHTML=USES.slice(1).map(([k,l])=>{const it=S.evidence.filter(e=>e.use===k);return it.length?`<h3 style="font-size:13px;margin:14px 0 0">${l}</h3>`+it.map(itemCard).join(""):""}).join("");
+ if(target.use==="appendix"&&!L.some(a=>n(a.no)===target.app))target={use:"appendix",app:L.length?n(L[L.length-1].no):0};setTarget(target)}
 function readImg(file){return new Promise(res=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const max=2000;let w=im.width,h=im.height,src=r.result;if(w>max){const cv=document.createElement("canvas");cv.width=max;cv.height=Math.round(h*max/w);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);src=cv.toDataURL("image/png");h=cv.height;w=max}res({img:src,w,h})};im.src=r.result};r.readAsDataURL(file)})}
-async function addFiles(files){const use=document.getElementById("evUse")?.value||"appendix",app=n(document.getElementById("evApp")?.value)||1,group=document.getElementById("evGroup")?.value||"";let k=0;
- for(const f of files){if(!f.type.startsWith("image/"))continue;const im=await readImg(f);S.evidence.push(Object.assign({id:uid(),use,app,group,date:"",caption:"",desc:f.name&&f.name!=="image.png"?f.name.replace(/\.[^.]+$/,""):""},im));k++}
- if(k){persist();renderEvidence();renderNav();toast(`${k} screenshot${k>1?"s":""} added`)}}
-document.addEventListener("paste",e=>{if(tab!=="evidence")return;const fs=[...(e.clipboardData?.items||[])].filter(i=>i.type.startsWith("image/")).map(i=>i.getAsFile());if(fs.length){e.preventDefault();addFiles(fs)}});
-const drop=document.getElementById("drop");["dragover","dragenter"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("hot")}));["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("hot")}));drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+async function addFiles(files,t){t=t||target;if(t.use==="appendix"&&!t.app){if(!S.appendices.length)S.appendices.push({id:uid(),no:1,title:""});t={use:"appendix",app:n(apps().at(-1).no)}}
+ const A=S.appendices.find(a=>n(a.no)===t.app);let k=0;
+ for(const f of files){if(!f||!f.type.startsWith("image/"))continue;const im=await readImg(f);S.evidence.push(Object.assign({id:uid(),use:t.use,app:t.use==="appendix"?t.app:"",group:A?A.title:"",date:"",caption:"",desc:f.name&&f.name!=="image.png"?f.name.replace(/\.[^.]+$/,""):""},im));k++}
+ if(k){persist();renderEvidence();renderNav();toast(`${k} screenshot${k>1?"s":""} added to ${t.use==="appendix"?"Appendix "+pad(t.app):USES.find(u=>u[0]===t.use)[1]}`)}}
+document.addEventListener("paste",e=>{if(tab!=="evidence"||/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"")&&!(e.clipboardData?.items&&[...e.clipboardData.items].some(i=>i.type.startsWith("image/"))))return;const fs=[...(e.clipboardData?.items||[])].filter(i=>i.type.startsWith("image/")).map(i=>i.getAsFile());if(fs.length){e.preventDefault();addFiles(fs)}});
+document.addEventListener("dragover",e=>{const c=e.target.closest?.("[data-target]");if(c||e.target.id==="drop"){e.preventDefault();(c||e.target).classList.add("hot")}});
+document.addEventListener("dragleave",e=>{const c=e.target.closest?.("[data-target]");if(c)c.classList.remove("hot")});
+document.addEventListener("drop",e=>{const c=e.target.closest?.("[data-target]"),d=e.target.id==="drop";if(!c&&!d)return;e.preventDefault();if(c)c.classList.remove("hot");
+ const t=c?(c.dataset.target.startsWith("a")?{use:"appendix",app:n(c.dataset.target.slice(1))}:{use:c.dataset.target}):{use:document.getElementById("evUse").value};addFiles(e.dataTransfer.files,t)});
+document.addEventListener("input",e=>{const k=e.target.dataset?.apptitle;if(k===undefined)return;const A=S.appendices.find(a=>n(a.no)===n(k));if(A){A.title=e.target.value;S.evidence.forEach(x=>{if(x.use==="appendix"&&n(x.app)===n(k))x.group=A.title});persist()}});
 function zoom(src){const z=document.getElementById("zoom");z.querySelector("img").src=src;z.style.display="flex"}
 
 /* contract */
@@ -788,7 +812,7 @@ document.addEventListener("input",e=>{const el=e.target;
   if(L==="costs"){const c=S.costs[i];document.getElementById("amt"+i).textContent=fmt(qtyOf(c,S.meta)*n(c.rate));const q=document.getElementById("q"+i);if(q)q.value=fmt(qtyOf(c,S.meta));document.getElementById("var"+i).innerHTML=varFlag(variance(c));renderTotals()}
   if(L.startsWith("sumTables"))renderSumCheck();if(L==="prev"){S.prevAuto=false;renderPanel()}if(L==="delays")delaySum();
   if(L==="evidence"&&e.type!=="input")renderEvidence()}});
-document.addEventListener("change",e=>{const el=e.target;if(el.dataset.l==="evidence"&&/use|app|group/.test(el.dataset.k)){if(el.dataset.k==="app")S.evidence[+el.dataset.i].app=n(el.value)||1;persist();renderEvidence()}});
+document.addEventListener("change",e=>{const el=e.target;if(el.dataset.l==="evidence"&&/use|app/.test(el.dataset.k)){const x=S.evidence[+el.dataset.i];if(el.dataset.k==="app")x.app=n(el.value)||1;if(x.use==="appendix"&&!S.appendices.some(a=>n(a.no)===n(x.app))){if(!S.appendices.length)S.appendices.push({id:uid(),no:1,title:""});x.app=n(apps()[0].no)}persist();renderEvidence()}});
 function addRow(L){if(L==="prev")S.prevAuto=false;S[L].push({id:uid()});persist();renderTab();renderNav()}
 async function delRow(L,i){if(L==="evidence"&&!await ask("Remove this screenshot?"))return;const id=S[L][i].id;S[L].splice(i,1);if(L==="evidence")[...S.clauses,...S.costs].forEach(r=>{if(r.ev===id)r.ev=""});persist();renderTab();renderNav()}
 
@@ -939,6 +963,7 @@ function checks(){const out=[],B=m=>out.push(["b",m]),W=m=>out.push(["w",m]),G=m
  const text=[T.justification,T.commercialSummary,T.scopeRelated,T.scopeChange,T.costSummary,T.rateBasis].join(" "),groups=appendixGroups(S),nums=groups.map(g=>g.no);
  (text.match(/Appendix\s*0?(\d{1,2})/gi)||[]).forEach(r=>{const k=n(r.replace(/\D/g,""));if(!nums.includes(k))B(`The text refers to ${r}, but there is no Appendix ${pad(k)}.`)});
  groups.forEach(g=>{if(!new RegExp("Appendix\\s*0?"+g.no+"\\b","i").test(text))W(`Appendix ${pad(g.no)} (${g.title}) isn't referred to in the text.`)});
+ S.appendices.forEach(a=>{if(!S.evidence.some(e=>e.use==="appendix"&&n(e.app)===n(a.no)))W(`Appendix ${pad(n(a.no))}${a.title?" ("+a.title+")":""} has no screenshots, so it won't appear in the deck.`);if(!a.title)W(`Appendix ${pad(n(a.no))} has no title.`)});
  if(!S.evidence.some(e=>e.use==="route")&&!SET.route)W("No PCR approval route image, so that slide will be left out. Add one in Settings or Evidence.");
  if(!String(S.budget||"").trim()&&!S.evidence.some(e=>e.use==="budget"))W("No budget reconciliation, so that slide will be left out.");
  if(!S.clauses.length)W("No contract clauses recorded. Make sure the justification cites the clauses that give entitlement to time and cost.");
