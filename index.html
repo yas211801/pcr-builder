@@ -94,7 +94,9 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 <main>
 
 <section class="tab" id="tab-details">
- <div class="card"><h2>PCR details</h2><p class="hint">The basics that appear in the PCR header.</p><div class="grid" id="metaGrid"></div></div>
+ <div class="card"><h2>PCR details</h2><p class="hint">The basics that appear in the PCR header. Start typing a vendor to search the list; its contract reference fills in automatically.</p><div class="grid" id="metaGrid"></div></div>
+ <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (Excel saved as CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. One row per contract, so a vendor with two contracts has two rows.</p>
+  <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".csv,.txt" hidden onchange="importVendors(this)"></div></div>
  <div class="card"><h2>Notice and time-bar check</h2><p class="hint">Enter when the event happened and when you gave notice. The tool flags it if notice is late or still outstanding (FIDIC 2017 Sub-Cl. 20.2 uses 28 days; check your contract).</p>
   <div class="grid">
    <div><label>Date of event / instruction</label><input type="date" data-p="notice.eventDate"></div>
@@ -194,7 +196,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 const TABS=[["details","Details"],["narrative","Justification"],["evidence","Evidence"],["contract","Contract"],["costs","Costs"],["impacts","Time & impacts"],["approvals","Approvals"],["library","Rate library"],["output","Check & output"]];
 const CATS=[["contract","Contract clauses"],["corr","Correspondence"],["quote","Quotations & cost back-up"],["prior","Previously approved PCRs"],["bench","Benchmarks"],["prog","Programme"],["draw","Drawings & photos"],["other","Other"]];
 const SRC=["Contract BOQ","Approved PCR","Quotation","Benchmark","Estimate"];
-const META=[["project","Project name"],["pcrNo","PCR number"],["rev","Revision","0"],["date","Date","","date"],["contract","Contract / package"],["contractForm","Form of contract (e.g. FIDIC 2017 Red)"],["client","Client / Employer"],["engineer","Engineer / PM"],["originator","Prepared by"],["changeType","Type of change","","sel",["Variation (client instruction)","Scope addition","Scope omission","Design change","Value engineering","Unforeseen condition","Change in law","Other"]],["currency","Currency","SAR"]];
+const META=[["project","Project name"],["pcrNo","PCR number"],["rev","Revision","0"],["date","Date","","date"],["vendor","Vendor"],["contract","Contract ref."],["scope","Scope / contract title"],["contractForm","Form of contract (e.g. FIDIC 2017 Red)"],["client","Client / Employer"],["engineer","Engineer / PM"],["originator","Prepared by"],["changeType","Type of change","","sel",["Variation (client instruction)","Scope addition","Scope omission","Design change","Value engineering","Unforeseen condition","Change in law","Other"]],["currency","Currency","SAR"]];
 const NARR=[["summary","Summary","One paragraph: what is changing, why, the cost and the time impact."],["background","Background and chronology","How the change came about. Cite the emails (e.g. see B1)."],["scopeIn","Scope included","What the change adds or modifies."],["scopeOut","Scope excluded","What is not part of this change."],["justification","Justification","Why the change is needed and why the cost is fair. Cite clauses and evidence."],["recommendation","Recommendation","What you ask the approver to approve."]];
 const IMP=[["alternatives","Alternatives considered","At least one option and why it was not chosen."],["notApproved","Impact if not approved","Delay, cost, safety or quality risk of saying no."],["otherImpacts","Other impacts","Quality, HSE, interfaces, operations and maintenance."],["assumptions","Assumptions",""],["exclusions","Exclusions",""],["risks","Risks and mitigation",""]];
 const today=()=>new Date().toISOString().slice(0,10);
@@ -203,6 +205,7 @@ function blank(){return{meta:{rev:"0",date:today(),currency:"SAR",vat:15,ohp:0,c
 let S=blank(),LIB=[],tab="details";
 try{const s=localStorage.getItem("pcr_draft");if(s)S=Object.assign(blank(),JSON.parse(s))}catch(e){}
 try{LIB=JSON.parse(localStorage.getItem("pcr_rate_lib")||"[]")}catch(e){}
+let VEND=[];try{VEND=JSON.parse(localStorage.getItem("pcr_vendors")||"[]")}catch(e){}
 const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const n=v=>{const x=parseFloat(v);return isNaN(x)?0:x};
 const fmt=v=>n(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -227,13 +230,15 @@ function renderNav(){const {map}=appendix();const counts={evidence:S.evidence.le
  document.getElementById("nav").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${counts[k]?` <span class="n">${counts[k]}</span>`:""}</button>`).join("")}
 function go(k){tab=k;document.querySelectorAll(".tab").forEach(s=>s.style.display=s.id==="tab-"+k?"block":"none");renderNav();renderTab();window.scrollTo(0,0)}
 function field(p,label,type,opts,ph){const v=get(p)??"";
+ if(p==="meta.vendor"){const names=[...new Set(VEND.map(r=>r.vendor))].sort();return `<div><label>${label}</label><input data-p="meta.vendor" list="vendorList" value="${esc(v)}" placeholder="${VEND.length?"Type to search":"Import the vendor list below"}" autocomplete="off"><datalist id="vendorList">${names.map(x=>`<option value="${esc(x)}">`).join("")}</datalist></div>`}
+ if(p==="meta.contract"){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);if(cs.length>1)return `<div><label>${label} (${cs.length} contracts)</label><select data-p="meta.contract"><option value="">Select contract…</option>${cs.map(r=>`<option value="${esc(r.ref)}"${r.ref===v?" selected":""}>${esc(r.ref)}${r.scope?" · "+esc(r.scope):""}</option>`).join("")}</select></div>`}
  if(type==="sel")return `<div><label>${label}</label><select data-p="${p}">${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select></div>`;
  if(type==="ta")return `<div><label>${label}</label><textarea data-p="${p}" placeholder="${esc(ph||"")}">${esc(v)}</textarea></div>`;
  return `<div><label>${label}</label><input type="${type||"text"}" data-p="${p}" value="${esc(v)}"></div>`}
 function fillStatic(){document.querySelectorAll("[data-p]").forEach(el=>{if(el.closest("#metaGrid,#narrGrid,#impGrid"))return;const v=get(el.dataset.p);el.value=v??(el.tagName==="SELECT"?el.options[0]?.value:"")})}
 function renderTab(){
  fillStatic();
- if(tab==="details"){document.getElementById("metaGrid").innerHTML=META.map(([k,l,d,t,o])=>field("meta."+k,l,t,o)).join("");renderNotice()}
+ if(tab==="details"){document.getElementById("metaGrid").innerHTML=META.map(([k,l,d,t,o])=>field("meta."+k,l,t,o)).join("");renderNotice();document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded."}
  if(tab==="narrative"){const {map}=appendix();document.getElementById("refChips").innerHTML=S.evidence.length?S.evidence.map(e=>`<span class="chip">${map[e.id]}</span>${esc(e.desc||"(no description)")}&nbsp; `).join("<br>"):`<span class="hint">No evidence added yet.</span>`;
   document.getElementById("narrGrid").innerHTML=NARR.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("")}
  if(tab==="impacts")document.getElementById("impGrid").innerHTML=IMP.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("");
@@ -275,7 +280,7 @@ function renderLib(){document.getElementById("libBody").innerHTML=LIB.map((r,i)=
 
 /* editing */
 document.addEventListener("input",e=>{const el=e.target;
- if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p.startsWith("notice"))renderNotice();if(p.startsWith("meta.")||p.startsWith("log."))tab==="costs"&&renderTotals();return}
+ if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"||(p==="meta.contract"&&el.tagName==="SELECT"))vendorPicked(p);if(p.startsWith("notice"))renderNotice();if(p.startsWith("meta.")||p.startsWith("log."))tab==="costs"&&renderTotals();return}
  if(el.dataset.lib!==undefined){LIB[+el.dataset.lib][el.dataset.k]=el.value;saveLib();return}
  if(el.dataset.l){const L=el.dataset.l,i=+el.dataset.i,k=el.dataset.k;S[L][i][k]=el.value;persist();
   if(L==="costs"){const c=S.costs[i];document.getElementById("amt"+i).textContent=fmt(n(c.qty)*n(c.rate));document.getElementById("var"+i).innerHTML=varFlag(variance(c));renderTotals()}
@@ -292,6 +297,25 @@ async function addFiles(files){const cat=document.getElementById("evCat")?.value
 document.addEventListener("paste",e=>{if(tab!=="evidence")return;const fs=[...(e.clipboardData?.items||[])].filter(i=>i.type.startsWith("image/")).map(i=>i.getAsFile());if(fs.length){e.preventDefault();addFiles(fs)}});
 const drop=document.getElementById("drop");["dragover","dragenter"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("hot")}));["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("hot")}));drop.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
 
+/* vendors */
+function vendorPicked(p){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);let c=null;
+ if(p==="meta.vendor"){if(!cs.length)return;if(cs.length===1)c=cs[0];else{if(!cs.some(r=>r.ref===S.meta.contract))S.meta.contract=""}}
+ else c=cs.find(r=>r.ref===S.meta.contract);
+ if(c){S.meta.contract=c.ref;if(c.scope)S.meta.scope=c.scope;if(c.value)S.log.origValue=c.value}
+ persist();const f=document.activeElement?.dataset?.p;renderTab();if(f==="meta.vendor"){const i=document.querySelector('[data-p="meta.vendor"]');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
+ if(p==="meta.vendor"&&cs.length>1)toast(`${S.meta.vendor} has ${cs.length} contracts. Select one.`)}
+function parseCSV(t){const rows=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","||c===";"||c==="\t"){r.push(f);f=""}else if(c==="\n"){r.push(f);rows.push(r);r=[];f=""}else if(c!=="\r")f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
+function importVendors(inp){const f=inp.files[0];inp.value="";if(!f)return;f.text().then(t=>{const rows=parseCSV(t.replace(/^\ufeff/,""));if(!rows.length)return toast("The file is empty.");
+ const h=rows[0].map(x=>x.trim().toLowerCase()),col=re=>h.findIndex(x=>re.test(x));
+ const vi=col(/vendor|supplier|consultant|contractor/),ci=col(/contract|ref/),si=col(/scope|title|description/),oi=col(/value|amount/);
+ if(vi<0||ci<0)return toast("Need columns named Vendor and Contract Ref.");
+ const list=rows.slice(1).map(r=>({vendor:(r[vi]||"").trim(),ref:(r[ci]||"").trim(),scope:si>=0?(r[si]||"").trim():"",value:oi>=0?(r[oi]||"").replace(/[^\d.-]/g,""):""})).filter(r=>r.vendor&&r.ref);
+ const key=r=>r.vendor+"|"+r.ref,m=new Map(VEND.map(r=>[key(r),r]));list.forEach(r=>m.set(key(r),r));VEND=[...m.values()];saveVendors();renderTab();
+ toast(`${list.length} contract(s) imported for ${new Set(list.map(r=>r.vendor)).size} vendor(s)`)})}
+function saveVendors(){try{localStorage.setItem("pcr_vendors",JSON.stringify(VEND))}catch(e){}}
+function exportVendors(){const q=v=>`"${String(v||"").replace(/"/g,'""')}"`;dl("Vendor,Contract Ref,Scope,Original Contract Value\n"+VEND.map(r=>[r.vendor,r.ref,r.scope,r.value].map(q).join(",")).join("\n"),"text/csv","Vendor list.csv")}
+async function clearVendors(){if(!VEND.length||!await ask("Remove the vendor list from this computer?"))return;VEND=[];saveVendors();renderTab()}
+
 /* rate library */
 function saveLib(){try{localStorage.setItem("pcr_rate_lib",JSON.stringify(LIB))}catch(e){}}
 function addLib(){LIB.push({});saveLib();renderLib()}
@@ -305,7 +329,7 @@ async function pickFromLib(){if(!LIB.length){toast("The rate library is empty. A
 
 /* quality check */
 function checks(){const out=[],{map}=appendix(),B=(m)=>out.push(["b",m]),W=(m)=>out.push(["w",m]),G=(m)=>out.push(["g",m]);
- [["meta.project","Project name"],["meta.pcrNo","PCR number"],["meta.contract","Contract / package"],["text.summary","Summary"],["text.justification","Justification"],["text.scopeIn","Scope included"]].forEach(([p,l])=>{if(!String(get(p)||"").trim())B(`${l} is empty.`)});
+ [["meta.project","Project name"],["meta.pcrNo","PCR number"],["meta.vendor","Vendor"],["meta.contract","Contract ref."],["text.summary","Summary"],["text.justification","Justification"],["text.scopeIn","Scope included"]].forEach(([p,l])=>{if(!String(get(p)||"").trim())B(`${l} is empty.`)});
  const N=S.notice,per=n(N.periodDays)||28;
  if(!N.eventDate)W("No event date entered, so the notice period can't be checked.");
  else if(N.noticeDate){const d=Math.round((new Date(N.noticeDate)-new Date(N.eventDate))/864e5);d>per?B(`Notice was given ${d} days after the event (period ${per} days). Explain this in the justification.`):G(`Notice given within ${per} days.`)}
@@ -337,7 +361,7 @@ function docHTML(withImages=true){const M=S.meta,T=S.text,{groups,map}=appendix(
  const N=S.notice;let notice="";if(N.eventDate){notice=`Event / instruction date: ${N.eventDate}. `+(N.noticeDate?`Notice given on ${N.noticeDate}${N.ref?` (ref. ${N.ref})`:""}, ${Math.round((new Date(N.noticeDate)-new Date(N.eventDate))/864e5)} days after the event; contract period ${n(N.periodDays)||28} days.`:"Notice not yet recorded.")}
  const mrow=(a,b,c,d)=>`<tr><td>${a}</td><td>${esc(b)}</td><td>${c}</td><td>${esc(d)}</td></tr>`;
  let h=`<h1>Project Change Request</h1><div style="color:#444;margin-bottom:10px">${esc(M.pcrNo||"PCR-___")} · Rev ${esc(M.rev)} · ${esc(M.date)}</div>
- <table class="meta">${mrow("Project",M.project,"PCR no.",M.pcrNo)}${mrow("Contract",M.contract,"Form of contract",M.contractForm)}${mrow("Client",M.client,"Engineer / PM",M.engineer)}${mrow("Type of change",M.changeType,"Prepared by",M.originator)}${mrow("Net value",`${cur} ${fmt(t.net)}`,"Time impact",S.time.eotDays?`${S.time.eotDays} days EOT`:"No extension of time claimed")}</table>
+ <table class="meta">${mrow("Project",M.project,"PCR no.",M.pcrNo)}${mrow("Vendor",M.vendor,"Contract ref.",M.contract)}${mrow("Scope",M.scope,"Form of contract",M.contractForm)}${mrow("Client",M.client,"Engineer / PM",M.engineer)}${mrow("Type of change",M.changeType,"Prepared by",M.originator)}${mrow("Net value",`${cur} ${fmt(t.net)}`,"Time impact",S.time.eotDays?`${S.time.eotDays} days EOT`:"No extension of time claimed")}</table>
  <h2>1. Summary</h2>${para(T.summary)}
  <h2>2. Background and chronology</h2>${para(T.background)}`;
  if(corr.length)h+=`<table><tr><th style="width:12%">Date</th><th style="width:26%">From / to</th><th>Summary</th><th style="width:8%">Ref.</th></tr>${corr.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.from)}</td><td>${esc(e.desc)}</td><td>${map[e.id]}</td></tr>`).join("")}</table>`;
