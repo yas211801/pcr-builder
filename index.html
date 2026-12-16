@@ -99,15 +99,6 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
  <div class="card"><h2>PCR details</h2><p class="hint">The basics that appear in the PCR header. Choose a vendor from the list or type to search. The contract ref list then shows only that vendor's contracts.</p><div class="grid" id="metaGrid"></div></div>
  <div class="card"><h2>Vendor list</h2><p class="hint">Kept on this computer only, never on the website. Import the team's vendor file (Excel saved as CSV) with columns: <b>Vendor, Contract Ref</b>, and optionally <b>Scope</b> and <b>Original Contract Value</b>. One row per contract, so a vendor with two contracts has two rows.</p>
   <div class="row"><span id="vendCount" class="hint" style="margin:0"></span><button class="sm" onclick="document.getElementById('vendIn').click()">Import vendor list</button><button class="sm" onclick="exportVendors()">Export</button><button class="sm del" onclick="clearVendors()">Clear</button><input type="file" id="vendIn" accept=".csv,.txt" hidden onchange="importVendors(this)"></div></div>
- <div class="card"><h2>Notice and time-bar check</h2><p class="hint">Enter when the event happened and when you gave notice. The tool flags it if notice is late or still outstanding (FIDIC 2017 Sub-Cl. 20.2 uses 28 days; check your contract).</p>
-  <div class="grid">
-   <div><label>Date of event / instruction</label><input type="date" data-p="notice.eventDate"></div>
-   <div><label>Date notice was given</label><input type="date" data-p="notice.noticeDate"></div>
-   <div><label>Contract notice period (days)</label><input type="number" data-p="notice.periodDays"></div>
-   <div><label>Notice reference (letter / email no.)</label><input data-p="notice.ref"></div>
-  </div>
-  <div id="noticeOut" style="margin-top:10px"></div>
- </div>
  <div class="card"><h2>Change log position</h2><p class="hint">Optional. Used to show the cumulative value of all PCRs and the remaining budget or contingency.</p>
   <div class="grid">
    <div><label>Approved PCRs to date (net, excl. VAT)</label><input type="number" data-p="log.prevCumulative"></div>
@@ -242,7 +233,7 @@ function field(p,label,type,opts,ph){const v=get(p)??"";
 function fillStatic(){document.querySelectorAll("[data-p]").forEach(el=>{if(el.closest("#metaGrid,#narrGrid,#impGrid"))return;const v=get(el.dataset.p);el.value=v??(el.tagName==="SELECT"?el.options[0]?.value:"")})}
 function renderTab(){
  fillStatic();
- if(tab==="details"){document.getElementById("metaGrid").innerHTML=META.map(([k,l,d,t,o])=>field("meta."+k,l,t,o)).join("");renderNotice();document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded."}
+ if(tab==="details"){document.getElementById("metaGrid").innerHTML=META.map(([k,l,d,t,o])=>field("meta."+k,l,t,o)).join("");document.getElementById("vendCount").textContent=VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts loaded.`:"No vendor list loaded."}
  if(tab==="narrative"){const {map}=appendix();document.getElementById("refChips").innerHTML=S.evidence.length?S.evidence.map(e=>`<span class="chip">${map[e.id]}</span>${esc(e.desc||"(no description)")}&nbsp; `).join("<br>"):`<span class="hint">No evidence added yet.</span>`;
   document.getElementById("narrGrid").innerHTML=NARR.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("")}
  if(tab==="impacts")document.getElementById("impGrid").innerHTML=IMP.map(([k,l,h])=>field("text."+k,l,"ta",null,h)).join("");
@@ -253,10 +244,6 @@ function renderTab(){
  if(tab==="library")renderLib();
  if(tab==="output"){renderQA();renderDoc()}
 }
-function renderNotice(){const N=S.notice,el=document.getElementById("noticeOut");if(!N.eventDate){el.innerHTML="";return}
- const ev=new Date(N.eventDate),per=n(N.periodDays)||28;
- if(N.noticeDate){const d=Math.round((new Date(N.noticeDate)-ev)/864e5);el.innerHTML=d>per?`<span class="flag b">Notice given ${d} days after the event, beyond the ${per}-day period. Time-bar risk: address this in the justification.</span>`:`<span class="flag g">Notice given ${d} days after the event, within the ${per}-day period.</span>`}
- else{const d=Math.round((new Date(today())-ev)/864e5),left=per-d;el.innerHTML=left<0?`<span class="flag b">No notice recorded and ${d} days have passed. The ${per}-day period has expired.</span>`:`<span class="flag w">No notice recorded. ${left} day(s) left to give notice.</span>`}}
 function renderEvidence(){document.getElementById("evCat").innerHTML=CATS.map(([c,l])=>`<option value="${c}">${l}</option>`).join("");
  const {groups,map}=appendix(),el=document.getElementById("evList");
  if(!groups.length){el.innerHTML=`<p class="hint">Nothing added yet.</p>`;return}
@@ -284,7 +271,7 @@ function renderLib(){document.getElementById("libBody").innerHTML=LIB.map((r,i)=
 
 /* editing */
 document.addEventListener("input",e=>{const el=e.target;
- if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"){vAll=false;vendMenu(true)}if(p==="meta.contract"&&el.tagName==="SELECT")vendorPicked(p);if(p.startsWith("notice"))renderNotice();if(p.startsWith("meta.")||p.startsWith("log."))tab==="costs"&&renderTotals();return}
+ if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"){vAll=false;vendMenu(true)}if(p==="meta.contract"&&el.tagName==="SELECT")vendorPicked(p);if(p.startsWith("meta.")||p.startsWith("log."))tab==="costs"&&renderTotals();return}
  if(el.dataset.lib!==undefined){LIB[+el.dataset.lib][el.dataset.k]=el.value;saveLib();return}
  if(el.dataset.l){const L=el.dataset.l,i=+el.dataset.i,k=el.dataset.k;S[L][i][k]=el.value;persist();
   if(L==="costs"){const c=S.costs[i];document.getElementById("amt"+i).textContent=fmt(n(c.qty)*n(c.rate));document.getElementById("var"+i).innerHTML=varFlag(variance(c));renderTotals()}
@@ -348,10 +335,6 @@ async function pickFromLib(){if(!LIB.length){toast("The rate library is empty. A
 /* quality check */
 function checks(){const out=[],{map}=appendix(),B=(m)=>out.push(["b",m]),W=(m)=>out.push(["w",m]),G=(m)=>out.push(["g",m]);
  [["meta.project","Project name"],["meta.pcrNo","PCR number"],["meta.vendor","Vendor"],["meta.contract","Contract ref."],["text.summary","Summary"],["text.justification","Justification"],["text.scopeIn","Scope included"]].forEach(([p,l])=>{if(!String(get(p)||"").trim())B(`${l} is empty.`)});
- const N=S.notice,per=n(N.periodDays)||28;
- if(!N.eventDate)W("No event date entered, so the notice period can't be checked.");
- else if(N.noticeDate){const d=Math.round((new Date(N.noticeDate)-new Date(N.eventDate))/864e5);d>per?B(`Notice was given ${d} days after the event (period ${per} days). Explain this in the justification.`):G(`Notice given within ${per} days.`)}
- else B("No notice date recorded. Give notice or record it before submitting.");
  if(!S.clauses.length)B("No contract clauses cited.");
  S.clauses.forEach(c=>{if(!c.ev)W(`Clause ${c.no||"(no number)"} has no screenshot linked.`)});
  if(!S.costs.length)W("No cost lines entered.");
@@ -376,7 +359,6 @@ function renderQA(){const c=checks(),b=c.filter(x=>x[0]==="b").length,w=c.filter
 function para(v){return v?`<p>${esc(v)}</p>`:`<p style="color:#888">—</p>`}
 function docHTML(withImages=true){const M=S.meta,T=S.text,{groups,map}=appendix(),t=calc(),cur=M.currency||"";
  const corr=(groups.find(g=>g.name==="Correspondence")||{items:[]}).items;
- const N=S.notice;let notice="";if(N.eventDate){notice=`Event / instruction date: ${N.eventDate}. `+(N.noticeDate?`Notice given on ${N.noticeDate}${N.ref?` (ref. ${N.ref})`:""}, ${Math.round((new Date(N.noticeDate)-new Date(N.eventDate))/864e5)} days after the event; contract period ${n(N.periodDays)||28} days.`:"Notice not yet recorded.")}
  const mrow=(a,b,c,d)=>`<tr><td>${a}</td><td>${esc(b)}</td><td>${c}</td><td>${esc(d)}</td></tr>`;
  let h=`<h1>Project Change Request</h1><div style="color:#444;margin-bottom:10px">${esc(M.pcrNo||"PCR-___")} · Rev ${esc(M.rev)} · ${esc(M.date)}</div>
  <table class="meta">${mrow("Project",M.project,"PCR no.",M.pcrNo)}${mrow("Vendor",M.vendor,"Contract ref.",M.contract)}${mrow("Scope",M.scope,"PCR date",M.date)}${mrow("Type of change",M.changeType,"Currency",M.currency)}${mrow("Net value",`${cur} ${fmt(t.net)}`,"Time impact",S.time.eotDays?`${S.time.eotDays} days EOT`:"No extension of time claimed")}</table>
@@ -387,7 +369,6 @@ function docHTML(withImages=true){const M=S.meta,T=S.text,{groups,map}=appendix(
  <h2>4. Justification</h2>${para(T.justification)}
  <h2>5. Contractual basis</h2>`;
  h+=S.clauses.length?`<table><tr><th style="width:10%">Clause</th><th style="width:25%">Title</th><th>Relevance</th><th style="width:8%">Ref.</th></tr>${S.clauses.map(c=>`<tr><td>${esc(c.no)}</td><td>${esc(c.title)}</td><td>${esc(c.supports)}</td><td>${map[c.ev]||""}</td></tr>`).join("")}</table>`:para("");
- if(notice)h+=`<p><b>Notice:</b> ${esc(notice)}</p>`;
  h+=`<h2>6. Cost</h2>`;
  if(S.costs.length){h+=`<table><tr><th>Item</th><th>Unit</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount (${esc(cur)})</th><th>Rate source</th><th>Ref.</th></tr>${S.costs.map(c=>`<tr><td>${esc(c.item)}</td><td>${esc(c.unit)}</td><td class="r">${esc(c.qty)}</td><td class="r">${fmt(c.rate)}</td><td class="r">${fmt(n(c.qty)*n(c.rate))}</td><td>${esc([c.src,c.srcRef].filter(Boolean).join(": "))}</td><td>${map[c.ev]||""}</td></tr>`).join("")}`;
   const tr=(l,v,b)=>`<tr><td colspan="4" class="r">${b?"<b>":""}${l}${b?"</b>":""}</td><td class="r">${b?"<b>":""}${fmt(v)}${b?"</b>":""}</td><td colspan="2"></td></tr>`;
