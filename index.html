@@ -246,7 +246,7 @@ var PCR = (function () {
   function costSummaryText(S, C) {
     var cur = S.meta.currency || "SAR";
     if ((S.text.costSummary || "").trim()) return S.text.costSummary.trim();
-    var t = "The assessed cost impact amounts to " + cur + " " + fmt(C.thisPCR) + (n(S.meta.wht) ? " (inclusive of WHT)" : "") + ".";
+    var t = "The assessed cost impact amounts to " + cur + " " + fmt(C.thisPCR) + (n(S.meta.wht) ? " (inclusive of WHT)" : "") + (/nte|exceed/i.test(S.meta.priceBasis || "") ? " on a not-to-exceed (NTE) basis" : " on a lump sum basis") + ".";
     var tb = (S.sumTables || []).find(function (x) { return (x.rows || []).some(function (r) { return n(r.amount); }); });
     if (tb && C.thisPCR) { var rs = tb.rows.filter(function (r) { return n(r.amount); }).sort(function (a, b) { return n(b.amount) - n(a.amount); });
       t += " By " + (tb.title || "breakdown").replace(/^.*\bby\s+/i, "").toLowerCase() + ", " + rs.map(function (r) { return r.label + " accounts for " + cur + " " + fmt(r.amount) + " (" + Math.round(n(r.amount) / C.thisPCR * 100) + "%)"; }).join(", ") + "."; }
@@ -611,12 +611,12 @@ const YN=["No","Yes"];
 const {fmt,fmtAcc,n,fD,fL,pad,refOf,appendixGroups,qtyOf}=PCR;
 const F={
  details:[["meta.pcrNo","PCR number"],["meta.title","PCR title"],["meta.project","Project (e.g. P0 - Portfolio)"],["meta.rev","Revision"],["meta.date","PCR date","date"],["meta.vendor","Vendor"],["meta.contract","Contract ref."],["meta.scope","Scope / contract title"],["meta.changeType","Type of change","sel",["Extension of time","Variation (client instruction)","Scope addition","Scope omission","Design change","Value engineering","Unforeseen condition","Other"]],["meta.currency","Currency"]],
- approval:[["imp.approvalBody","Required approval by (e.g. MC)"],["imp.vendorRole","Vendor role","sel",["Consultant","Contractor","Supplier","Vendor"]],["meta.priceBasis","Price basis","sel",["Lump sum","Remeasurable","Provisional sum"]]],
+ approval:[["imp.approvalBody","Required approval by (e.g. MC)"],["imp.vendorRole","Vendor role","sel",["Consultant","Contractor","Supplier","Vendor"]],["meta.priceBasis","Price basis","sel",["Lump sum","Not-to-Exceed (NTE)"]]],
  contract:[["imp.contractStart","Contract start date","date"],["imp.actualStart","Actual start date","date"],["imp.origCompletion","Original contract completion","date"],["imp.revisedCompletion","Current completion (after awarded EOTs)","date"],["imp.origValue","Original contract value","number"]],
  funding:[["imp.cashImpact","Impact on current year cash forecast","sel",YN],["imp.atf","ATF memo required","sel",YN],["imp.sap","SAP budget"],["imp.funding","Funding request","sel",["Budget Available","Contingency Drawdown","Budget Transfer","Funding Required"]]],
  sum1:[["text.contractScope","Contract scope (original / current)","ta","The Current Contract Scope include:\n\n1. ..."],["text.changeItems","Change description: one item per line","ta","Deliverable Extension of Time – Exit 10"]],
  just:[["text.justification","Change justification (why is it changing and why was it not tendered?)","ta","",260]],
- comm:[["text.commercialSummary","Commercial evaluation summary","ta","Who reviewed the effort, which rates were used, the total (incl./excl. WHT), lump sum or remeasurable, and why benchmarking was or wasn't applied.",110]],
+ comm:[["text.commercialSummary","Commercial evaluation summary","ta","Who reviewed the effort, which rates were used, the total (incl./excl. WHT), lump sum or not-to-exceed (NTE), and why benchmarking was or wasn't applied.",110]],
  scope:[["text.scopeRelated","Current contract scope related to this change","ta","The current contract scope related to this change is ...\n- Phase 1 ...\n- Phase 2 ..."],["text.scopeChange","Change description detail (scope additions / omissions)","ta","No change in scope."]],
  costset:[["meta.split1","Split column 1 name (optional)"],["meta.split2","Split column 2 name (optional)"],["meta.qtyLabel","Quantity column name","","Total Additional Man-Hrs"],["meta.wht","WHT % (grossed up)","number"],["meta.vat","VAT %","number"],["meta.ohp","Overheads & profit %","number"],["meta.contPct","Contingency %","number"]],
  commtext:[["text.costSummary","Cost impact summary (leave blank to write it automatically)","ta"],["text.rateBasis","Rate basis (shown with the rate screenshots)","ta","The cost assessment is based on the contractual charge-out rates set out in Table ... of the Agreement."],["text.benchmark","Benchmarking detail (leave blank for the standard sentence)","ta"]],
@@ -917,6 +917,7 @@ function checks(){const out=[],B=m=>out.push(["b",m]),W=m=>out.push(["w",m]),G=m
   const v=variance(c);if(v!==null&&Math.abs(v)>10)W(`"${l}" rate is ${v.toFixed(1)}% away from the benchmark average. Explain it.`)});
  S.sumTables.forEach(t=>{const s=t.rows.reduce((a,r)=>a+n(r.amount),0);if(Math.abs(s-C.thisPCR)>=0.005&&Math.abs(s-C.net)>=0.005)B(`"${t.title||"Summary table"}" adds up to ${fmt(s)}, not the PCR total ${fmt(C.thisPCR)}.`)});
  const amts=(T.commercialSummary||"").match(/\d{1,3}(,\d{3})+(\.\d{1,2})?/g)||[];if(amts.length&&!amts.some(a=>Math.abs(n(a)-C.thisPCR)<0.01||Math.abs(n(a)-C.net)<0.01))B(`The commercial evaluation summary quotes ${amts.join(", ")}, but the PCR total is ${fmt(C.thisPCR)}.`);
+ {const nte=/nte|exceed/i.test(M.priceBasis||""),cs=(T.commercialSummary||"")+" "+(T.costSummary||"");if(nte&&/lump\s*sum/i.test(cs))W("The price basis is NTE, but the commercial text says lump sum.");if(!nte&&/not[\s-]*to[\s-]*exceed|\bNTE\b/i.test(cs))W("The price basis is lump sum, but the commercial text says not-to-exceed (NTE).")}
  const dsum=S.delays.reduce((a,d)=>a+n(d.days),0);if(S.delays.length&&n(S.time.deliverableDays)&&dsum!==n(S.time.deliverableDays))W(`Delay events add up to ${dsum} days, but the deliverable impact is ${n(S.time.deliverableDays)} days. Explain the difference in the justification.`);
  const nos=S.delays.map((d,i)=>n(d.no)||i+1);nos.forEach((x,i)=>{if(i&&x!==nos[i-1]+1)W(`Delay events jump from DE-${pad(nos[i-1])} to DE-${pad(x)}. Say why the missing event is excluded.`)});
  if(C.eot&&!S.delays.length)W("This PCR claims an extension of time but has no delay events.");
