@@ -382,8 +382,12 @@ var PCR = (function () {
     /* 4 Approval wording */
     s = pres.addSlide(); pageNo++;
     s.addShape(pres.shapes.RECTANGLE, { x: 0, y: 0.78, w: W, h: 7.5, fill: { color: "002D6A" }, line: { color: "002D6A" } });
-    s.addShape(pres.shapes.OVAL, { x: -3.0, y: 1.28, w: 6.48, h: 6.48, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" }, shadow: { type: "outer", blur: 8, offset: 3, angle: 0, color: "000000", opacity: 0.35 } });
-    s.addShape(pres.shapes.RECTANGLE, { x: -0.05, y: 0.78, w: 0.05, h: 7.5, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" } });
+    (function () { /* circle cropped at the slide's left edge: centre 0.24" in, radius 3.24" */
+      var R = 3.24, cx = 0.24, cy = 4.52, th = Math.asin(cx / R) * 180 / Math.PI, dy = Math.sqrt(R * R - cx * cx);
+      s.addShape(pres.shapes.CUSTOM_GEOMETRY, { x: 0, y: cy - dy, w: cx + R, h: 2 * dy, fill: { color: "FFFFFF" }, line: { color: "FFFFFF", width: 0 },
+        shadow: { type: "outer", blur: 8, offset: 3, angle: 0, color: "000000", opacity: 0.35 },
+        points: [{ x: 0, y: 0 }, { x: 0, y: 2 * dy, curve: { type: "arc", hR: R, wR: R, stAng: 270 - th, swAng: 180 + 2 * th } }, { close: true }] });
+    })();
     txt(s, "Required approval by " + (I.approvalBody || "MC"), { x: 0.15, y: 3.85, w: 3.2, h: 1.2, fontSize: 28, color: "2F5597", fontFace: "Calibri", valign: "middle" });
     s.addShape(pres.shapes.LINE, { x: 3.88, y: 0.78, w: 0, h: 7.0, line: { color: "FFFFFF", width: 3 } });
     s.addShape(pres.shapes.OVAL, { x: 3.58, y: 2.03, w: 0.62, h: 0.62, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" } });
