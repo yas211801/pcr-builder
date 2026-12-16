@@ -102,7 +102,7 @@ table.t td input,table.t td select{padding:5px 6px;font-size:13px}
 </section>
 
 <section class="tab" id="tab-summary">
- <div class="card"><h2>Summary page</h2><p class="hint">The left side of slide 2.</p><div class="two" id="g-sum1"></div></div>
+ <div class="card"><h2>Summary page</h2><p class="hint">The left side of slide 2.</p><div class="grid" id="g-instr" style="margin-bottom:12px"></div><div class="sub2" id="instrPrev" style="margin:-4px 0 12px"></div><div class="two" id="g-sum1"></div></div>
  <div class="card"><h2>Change justification</h2><p class="hint">Separate paragraphs with a blank line. Type <b>[DELAY EVENTS]</b> where the delay events list should go (otherwise it goes after the first paragraph). Refer to evidence as "Appendix 03".</p><div id="g-just"></div>
   <h3 style="font-size:13px;margin:14px 0 4px">Delay events</h3>
   <table class="t"><thead><tr><th style="width:60px">DE no.</th><th style="width:30%">Title</th><th style="width:70px">Days</th><th>Description</th><th></th></tr></thead><tbody id="delayBody"></tbody></table>
@@ -244,6 +244,9 @@ var PCR = (function () {
     var g = appendixGroups(S).find(function (g) { return g.items.indexOf(e) >= 0; }); if (!g) return "";
     var i = g.items.indexOf(e); return "Appendix " + pad(g.no) + (g.items.length > 1 ? " (" + (i + 1) + "/" + g.items.length + ")" : "");
   }
+  function instrument(S) { var M = S.meta || {}; var t = M.instrument === "Other" ? String(M.instrumentOther || "").trim() : (M.instrument || "Variation Order"); return t || "Variation Order"; }
+  function art(t) { return /^[aeiou]/i.test(t) ? "an" : "a"; }
+  function purposeLine(S) { var t = instrument(S); return "The purpose of this PCR is to obtain approval to issue " + art(t) + " " + t + " for the following:"; }
   function changeItems(S) { return String(S.text.changeItems || "").split(/\n+/).map(function (x) { return x.replace(/^\s*(\d+[.)]|[-•*])\s*/, "").trim(); }).filter(Boolean); }
   function costSummaryText(S, C) {
     var cur = S.meta.currency || "SAR";
@@ -317,7 +320,7 @@ var PCR = (function () {
     section(s, "Contract Scope", 0.32, 0.98, 3.85, "Original/Current Scope");
     var cs = plainParas(X.contractScope); txt(s, cs.join("\n"), { x: 0.32, y: 1.28, w: 3.85, h: 0.75, fontSize: fit(cs.map(function (p) { return { length: p.length }; }), 3.85, 0.75, 11, 7), color: NAVY, valign: "top" });
     section(s, "Change Description", 4.38, 0.98, 3.85, "Proposed Change");
-    var items = changeItems(S), cdRuns = [{ text: "The purpose of this PCR is to obtain approval to issue a Variation Order for the following:", options: { breakLine: true } }, { text: " ", options: { breakLine: true, fontSize: 4 } }]
+    var items = changeItems(S), cdRuns = [{ text: purposeLine(S), options: { breakLine: true } }, { text: " ", options: { breakLine: true, fontSize: 4 } }]
       .concat(items.map(function (t, i) { return { text: t, options: { bullet: { type: "number", indent: 14 }, breakLine: i < items.length - 1 } }; }));
     txt(s, cdRuns, { x: 4.38, y: 1.28, w: 3.85, h: 0.75, fontSize: fit([{ length: 95 }].concat(items.map(function (t) { return { length: t.length + 6 }; })), 3.85, 0.72, 11, 7), color: NAVY, valign: "top" });
     section(s, "Change Justification", 0.38, 2.08, 7.8, "Why is it changing and why was it not Tendered?");
@@ -385,7 +388,7 @@ var PCR = (function () {
     s.addShape(pres.shapes.LINE, { x: 3.88, y: 0.78, w: 0, h: 7.0, line: { color: "FFFFFF", width: 3 } });
     s.addShape(pres.shapes.OVAL, { x: 3.58, y: 2.03, w: 0.62, h: 0.62, fill: { color: "FFFFFF" }, line: { color: "FFFFFF" } });
     txt(s, "✓", { x: 3.58, y: 2.03, w: 0.62, h: 0.62, fontSize: 22, bold: true, color: "2F5597", align: "center", valign: "middle", fontFace: "Segoe UI Symbol" });
-    var role = I.vendorRole || "Consultant", apr = [{ text: "Approval to issue a Variation Order to the " + role + " to perform the following:", options: { breakLine: true } }, { text: " ", options: { breakLine: true, fontSize: 8 } }];
+    var role = I.vendorRole || "Consultant", apr = [{ text: "Approval to issue " + art(instrument(S)) + " " + instrument(S) + " to the " + role + " to perform the following:", options: { breakLine: true } }, { text: " ", options: { breakLine: true, fontSize: 8 } }];
     items.forEach(function (t, i) { apr.push({ text: t, options: { bullet: { type: "number", indent: 24 }, indentLevel: 1, breakLine: true } }); });
     apr.push({ text: " ", options: { breakLine: true, fontSize: 8 } });
     apr.push({ text: "With a " }); apr.push({ text: "Cost impact of " + cur + " " + fmtAcc(C.thisPCR) + " " + (M.priceBasis || "Lump sum"), options: { bold: true } });
@@ -600,7 +603,7 @@ var PCR = (function () {
       });
     });
   }
-  return { finalize: finalize, calc: calc, buildDeck: buildDeck, fmt: fmt, fmtAcc: fmtAcc, n: n, r2: r2, pd: pd, fD: fD, fL: fL, days: days, pad: pad, appendixGroups: appendixGroups, refOf: refOf, changeItems: changeItems, costSummaryText: costSummaryText, qtyOf: qtyOf };
+  return { purposeLine: purposeLine, instrument: instrument, finalize: finalize, calc: calc, buildDeck: buildDeck, fmt: fmt, fmtAcc: fmtAcc, n: n, r2: r2, pd: pd, fD: fD, fL: fL, days: days, pad: pad, appendixGroups: appendixGroups, refOf: refOf, changeItems: changeItems, costSummaryText: costSummaryText, qtyOf: qtyOf };
 })();
 if (typeof module !== "undefined") module.exports = PCR;
 </script>
@@ -630,7 +633,7 @@ const F={
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const uid=()=>Math.random().toString(36).slice(2,9);
 let SET={};try{SET=JSON.parse(localStorage.getItem("pcr_settings")||"{}")}catch(e){}
-function blank(){return{meta:{rev:"0",date:today(),currency:"SAR",wht:0,vat:0,ohp:0,contPct:0,changeType:"Extension of time",priceBasis:"Lump sum",qtyLabel:"Qty"},
+function blank(){return{meta:{instrument:"Variation Order",rev:"0",date:today(),currency:"SAR",wht:0,vat:0,ohp:0,contPct:0,changeType:"Extension of time",priceBasis:"Lump sum",qtyLabel:"Qty"},
  imp:{cashImpact:"No",atf:"No",funding:"Budget Available",approvalBody:"MC",vendorRole:"Consultant",targetDays:0},time:{},text:{},doa:{box1Role:"Chairman of the Change Committee",box2Role:"Management Committee",box2Name:"Management Committee",chairName:SET.chairName||"",chairTitle:SET.chairTitle||""},
  prev:[],delays:[],clauses:[],evidence:[],appendices:[],costs:[],sumTables:[],budget:"",approvals:[{id:uid(),role:"Prepared by"},{id:uid(),role:"Reviewed by"},{id:uid(),role:"Approved by"}]}}
 function normalize(d){const b=blank();const o=Object.assign(b,d);["meta","imp","time","text","doa"].forEach(k=>o[k]=Object.assign(b[k]||{},d[k]||{}));
@@ -670,7 +673,7 @@ function renderTab(){
  document.querySelectorAll("textarea[data-p='budget']").forEach(t=>t.value=S.budget||"");
  if(tab==="details"){fields("g-details","details");fields("g-approval","approval")}
  if(tab==="impact"){if(REG.length&&!S.prev.length&&regFor().length){loadFromReg(false);return}fields("g-contract","contract");fields("g-funding","funding");renderPrev();renderPanel();const h=document.getElementById("regHint"),k=regFor().length;h.textContent=REG.length?(k?`${k} PCR(s) in the register for ${S.meta.contract||S.meta.vendor}.`:`No PCRs in the register for ${S.meta.contract||"this contract"}.`):"No PCR register in this browser yet. Import it in Settings (it is saved per browser)."}
- if(tab==="summary"){fields("g-sum1","sum1");fields("g-just","just");fields("g-comm","comm");fields("g-scope","scope");renderDelays()}
+ if(tab==="summary"){renderInstr();fields("g-sum1","sum1");fields("g-just","just");fields("g-comm","comm");fields("g-scope","scope");renderDelays()}
  if(tab==="evidence")renderEvidence();
  if(tab==="contract")renderClauses();
  if(tab==="costs"){fields("g-costset","costset");fields("g-commtext","commtext");renderCosts();renderTotals();renderSumTables()}
@@ -695,6 +698,11 @@ function renderPanel(){const el=document.getElementById("panel");if(!el)return;c
 /* summary */
 function renderDelays(){document.getElementById("delayBody").innerHTML=S.delays.map((d,i)=>`<tr><td>${cellIn("delays",i,"no",d.no,{type:"number",ph:i+1})}</td><td>${cellIn("delays",i,"title",d.title)}</td><td>${cellIn("delays",i,"days",d.days,{type:"number"})}</td><td><textarea data-l="delays" data-i="${i}" data-k="desc" style="min-height:52px">${esc(d.desc)}</textarea></td><td>${del("delays",i)}</td></tr>`).join("")||`<tr><td colspan="5" class="hint">No delay events. Add them for EOT claims.</td></tr>`;delaySum()}
 function delaySum(){const el=document.getElementById("delaySum");if(!el)return;const t=S.delays.reduce((a,d)=>a+n(d.days),0);el.textContent=S.delays.length?`Delay events total ${t} days.${n(S.time.deliverableDays)&&t!==n(S.time.deliverableDays)?` Deliverable impact is ${n(S.time.deliverableDays)} days, so explain the difference in the text.`:""}`:""}
+
+/* change instrument */
+function renderInstr(){const el=document.getElementById("g-instr");if(!el)return;const v=S.meta.instrument||"Variation Order";
+ el.innerHTML=field(["meta.instrument","Change will be issued as","sel",["Variation Order","Contract Amendment","Other"]])+(v==="Other"?field(["meta.instrumentOther","Type it","","e.g. Change Order, Letter of Award, Purchase Order Amendment"]):"");
+ document.getElementById("instrPrev").textContent="Slide wording: “"+PCR.purposeLine(S)+"”"}
 
 /* evidence */
 let target={use:"appendix",app:0};
@@ -806,7 +814,7 @@ function clearSetImg(k){delete SET[k];saveSet();renderSettings()}
 /* editing */
 document.addEventListener("input",e=>{const el=e.target;
  if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"){vAll=false;vendMenu(true)}if(p==="meta.contract"&&el.tagName==="SELECT")vendorPicked(p);
-  if(tab==="costs"&&p.startsWith("meta.")){if(/split|qtyLabel/.test(p))renderCosts();renderTotals()}if(tab==="impact")renderPanel();if(p==="time.deliverableDays")delaySum();return}
+  if(tab==="costs"&&p.startsWith("meta.")){if(/split|qtyLabel/.test(p))renderCosts();renderTotals()}if(tab==="impact")renderPanel();if(p==="meta.instrument"){renderInstr();if(S.meta.instrument==="Other")document.querySelector('[data-p="meta.instrumentOther"]')?.focus()}if(p==="meta.instrumentOther"){const x=document.getElementById("instrPrev");if(x)x.textContent="Slide wording: “"+PCR.purposeLine(S)+"”"}if(p==="time.deliverableDays")delaySum();return}
  if(el.dataset.lib!==undefined){LIB[+el.dataset.lib][el.dataset.k]=el.value;saveLib();return}
  if(el.dataset.l){const L=el.dataset.l,i=+el.dataset.i,k=el.dataset.k;get(L)[i][k]=el.value;persist();
   if(L==="costs"){const c=S.costs[i];document.getElementById("amt"+i).textContent=fmt(qtyOf(c,S.meta)*n(c.rate));const q=document.getElementById("q"+i);if(q)q.value=fmt(qtyOf(c,S.meta));document.getElementById("var"+i).innerHTML=varFlag(variance(c));renderTotals()}
