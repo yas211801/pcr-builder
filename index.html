@@ -662,7 +662,7 @@ function fields(id,key){const el=document.getElementById(id);if(el)el.innerHTML=
 
 /* nav */
 function renderNav(){const c={evidence:S.evidence.length,costs:S.costs.length,contract:S.clauses.length};document.getElementById("nav").innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?"on":""}" onclick="go('${k}')">${l}${c[k]?` <span class="n">${c[k]}</span>`:""}</button>`).join("")}
-function go(k){tab=k;document.querySelectorAll(".tab").forEach(s=>s.style.display=s.id==="tab-"+k?"block":"none");renderNav();renderTab();window.scrollTo(0,0)}
+function go(k){if(!TABS.some(t=>t[0]===k))k="details";tab=k;try{history.replaceState(null,"","#"+k)}catch(e){}try{localStorage.setItem("pcr_tab",k)}catch(e){}document.querySelectorAll(".tab").forEach(s=>s.style.display=s.id==="tab-"+k?"block":"none");renderNav();renderTab();window.scrollTo(0,0)}
 function renderTab(){
  document.querySelectorAll("textarea[data-p='budget']").forEach(t=>t.value=S.budget||"");
  if(tab==="details"){fields("g-details","details");fields("g-approval","approval")}
@@ -970,7 +970,9 @@ async function newPCR(){if(!await ask("Start a new PCR? Save the current one fir
 function ask(msg){return new Promise(res=>{const m=document.getElementById("modal");m.querySelector(".msg").textContent=msg;m.querySelector(".body").innerHTML="";m.style.display="flex";
  m.querySelector(".ok").onclick=()=>{m.style.display="none";res(true)};m.querySelector(".no").onclick=()=>{m.style.display="none";res(false)}})}
 
-go("details");
+let startTab=location.hash.slice(1);if(!startTab){try{startTab=localStorage.getItem("pcr_tab")||""}catch(e){}}
+go(startTab||"details");
+window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==tab)go(k)});
 </script>
 </body>
 </html>
