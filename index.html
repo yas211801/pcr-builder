@@ -125,8 +125,7 @@ nav button.on{border-bottom-color:#E0137E!important}
   </div>
  </div>
  <div class="card"><h2 style="margin-bottom:12px">How it works</h2><div class="steps" id="steps"></div></div>
- <div class="homegrid">
-  <div class="card"><h2>This laptop's setup</h2><p class="hint">Company files are kept on this laptop only. Load them once in Settings.</p><ul class="check" id="setupList"></ul></div>
+ <div>
   <div class="card"><h2>PCR register</h2><p class="hint">Previous PCRs loaded on this laptop.</p><div class="stat" id="regStats"></div><div style="margin-top:14px" class="row"><button class="sm" onclick="go('settings')">Update register</button><button class="sm" onclick="go('copilot')">Copilot prompts</button></div></div>
  </div>
 </section>
@@ -896,7 +895,7 @@ function renderHome(){const M=S.meta,C=PCR.calc(S),has=M.pcrNo||M.title||M.vendo
  const st=[["details","PCR details","Vendor, contract and PCR number. Previous PCRs and scope fill in."],["summary","Justification & costs","Why it's changing, delay events, cost table and schedule."],["evidence","Evidence","Appendices, contract clauses, rate screenshots."],["output","Check & download","Fix the flags, then download the PowerPoint."]];
  document.getElementById("steps").innerHTML=st.map(([k,t,d],i)=>`<button class="step" onclick="go('${k}')"><b>${i+1}</b><div class="t">${t}</div><div class="d">${d}</div></button>`).join("");
  const items=[[VEND.length,"Vendor list",VEND.length?`${new Set(VEND.map(r=>r.vendor)).size} vendors, ${VEND.length} contracts`:"Needed for the vendor and contract dropdowns"],[REG.length,"PCR register",REG.length?`${REG.length} PCRs`:"Fills previous PCRs and contract scope"],[!!SET.cover,"Template cover","First slide of every deck"],[!!(SET.route||S.evidence.some(e=>e.use==="route")),"PCR approval route","Approval route slide"],[!!SET.chairName,"Chairman's name","DoA approval slide"]];
- document.getElementById("setupList").innerHTML=items.map(([ok,t,d])=>`<li class="${ok?"ok":"no"}"><span class="dot">${ok?"✓":"!"}</span><span class="lab">${t}<small>${esc(d)}</small></span>${ok?"":`<button class="sm" onclick="go('settings')">Set up</button>`}</li>`).join("");
+ const _sl=document.getElementById("setupList");if(_sl)_sl.innerHTML=items.map(([ok,t,d])=>`<li class="${ok?"ok":"no"}"><span class="dot">${ok?"✓":"!"}</span><span class="lab">${t}<small>${esc(d)}</small></span>${ok?"":`<button class="sm" onclick="go('settings')">Set up</button>`}</li>`).join("");
  const by=k=>REG.filter(r=>r.status===k).length;
  document.getElementById("regStats").innerHTML=REG.length?[[REG.length,"PCRs"],[new Set(REG.map(r=>normRef(r.ref)||r.vendor)).size,"contracts"],[by("Pending DoA"),"pending DoA"],[by("Under execution"),"VOs under execution"]].map(([v,l])=>`<div><div class="n2">${v}</div><div class="l2">${l}</div></div>`).join(""):`<p class="hint" style="margin:0">No register loaded yet.</p>`}
 
