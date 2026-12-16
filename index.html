@@ -723,6 +723,7 @@ function setSet(k,v){SET[k]=v;saveSet()}
 
 /* fields */
 function field([p,label,type,opts,ph,h]){const v=get(p)??"";
+ if(p==="meta.changeType"&&!field._inner){field._inner=1;const f=field([p,label,type,opts,ph,h]);field._inner=0;return f+(v==="Other"?field(["meta.changeTypeOther","Type of change (please specify)","","e.g. Termination, Change of key personnel"]):"")}
  if(p==="meta.vendor")return `<div class="combo"><label>${label}</label><input data-p="meta.vendor" id="vendBox" value="${esc(v)}" placeholder="${VEND.length?"Click to choose or type to search":"Import the vendor list in Settings"}" autocomplete="off" role="combobox" aria-expanded="false"><div class="menu" id="vendMenu" role="listbox"></div></div>`;
  if(p==="meta.contract"&&VEND.length){const cs=VEND.filter(r=>r.vendor===S.meta.vendor);
   if(!S.meta.vendor)return `<div><label>${label}</label><select disabled><option>Select a vendor first</option></select></div>`;
@@ -907,7 +908,7 @@ function clearSetImg(k){delete SET[k];saveSet();renderSettings();loadLogo()}
 
 /* editing */
 document.addEventListener("input",e=>{const el=e.target;
- if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"){vAll=false;vendMenu(true)}if(p==="meta.scope")S.meta.scopeAuto=false;if(p==="text.contractScope"){S.text.scopeAuto=false;S.text.scopeKey=normRef(S.meta.contract)}if(p==="meta.scope")S.meta.scopeKey=normRef(S.meta.contract);if(p==="meta.contract"&&el.tagName==="SELECT")vendorPicked(p);
+ if(el.dataset.p){const p=el.dataset.p;set(p,el.value);persist();if(p==="meta.vendor"){vAll=false;vendMenu(true)}if(p==="meta.changeType"){fields("g-details","details");if(el.value==="Other")document.querySelector('[data-p="meta.changeTypeOther"]')?.focus()}if(p==="meta.scope")S.meta.scopeAuto=false;if(p==="text.contractScope"){S.text.scopeAuto=false;S.text.scopeKey=normRef(S.meta.contract)}if(p==="meta.scope")S.meta.scopeKey=normRef(S.meta.contract);if(p==="meta.contract"&&el.tagName==="SELECT")vendorPicked(p);
   if(tab==="costs"&&p.startsWith("meta.")){if(/split|qtyLabel/.test(p))renderCosts();renderTotals()}if(tab==="impact")renderPanel();if(p==="meta.instrument"){renderInstr();if(S.meta.instrument==="Other")document.querySelector('[data-p="meta.instrumentOther"]')?.focus()}if(p==="meta.instrumentOther"){const x=document.getElementById("instrPrev");if(x)x.textContent="Slide wording: “"+PCR.purposeLine(S)+"”"}if(p==="time.deliverableDays")delaySum();return}
  if(el.dataset.lib!==undefined){LIB[+el.dataset.lib][el.dataset.k]=el.value;saveLib();return}
  if(el.dataset.l){const L=el.dataset.l,i=+el.dataset.i,k=el.dataset.k;get(L)[i][k]=el.value;persist();
@@ -968,7 +969,7 @@ async function pickFromLib(){if(!LIB.length){toast("The rate library is empty. A
 /* copilot prompts */
 function ctx(){const M=S.meta,T=S.text,C=PCR.calc(S);
  const ev=S.evidence.map(e=>`${refOf(S,e)} ${[e.date,e.caption,e.desc].filter(Boolean).join(" | ")}`).join("\n")||"(none added yet)";
- return{who:`Vendor: ${M.vendor||"[vendor]"}\nContract ref: ${M.contract||"[contract ref]"}\nScope: ${M.scope||"[scope]"}\nPCR: ${M.pcrNo||"[PCR no.]"} ${M.title?"- "+M.title:""}\nType of change: ${M.changeType||""}`,
+ return{who:`Vendor: ${M.vendor||"[vendor]"}\nContract ref: ${M.contract||"[contract ref]"}\nScope: ${M.scope||"[scope]"}\nPCR: ${M.pcrNo||"[PCR no.]"} ${M.title?"- "+M.title:""}\nType of change: ${M.changeType==="Other"?(M.changeTypeOther||"Other"):(M.changeType||"")}`,
   what:[PCR.changeItems(S).join("; "),T.justification].filter(Boolean).join("\n\n")||"[describe the change in 2-3 lines]",ev,
   cost:S.costs.length?S.costs.map((c,i)=>`${c.item||""} | ${c.desig||""} | ${fmt(qtyOf(c,M))} | ${c.rate||""} | ${fmt(C.lines[i])} | ${[c.src,c.srcRef].filter(Boolean).join(" ")}`).join("\n")+`\nTotal ${M.currency} ${fmt(C.net)}${n(M.wht)?`; incl. WHT ${M.currency} ${fmt(C.incl)}`:""}`:"[paste the cost table or attach the vendor's cost submission]",
   time:C.eot?`${C.eot} days EOT claimed${S.delays.length?"; delay events: "+S.delays.map((d,i)=>`DE-${pad(n(d.no)||i+1)} ${d.title} (${n(d.days)} days)`).join(", "):""}`:"[time impact, if any]"}}
