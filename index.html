@@ -124,7 +124,7 @@ nav button.on{border-bottom-color:#E0137E!important}
    <div class="cta"><button class="go" onclick="startNew()">Start a new PCR</button><button id="contBtn" onclick="go('details')">Continue current PCR</button><button onclick="document.getElementById('loadIn').click()">Open a saved PCR</button></div>
   </div>
  </div>
- <div class="card" id="unlockCard" style="display:none;border:2px solid #E0137E"><h2>Unlock SEVEN data on this device</h2><p class="hint">Enter the team passcode once to load the vendor list, PCR register and deck defaults. They then stay on this device.</p>
+ <div class="card" id="unlockCard" style="display:none;border:2px solid #E0137E"><h2>Unlock SEVEN data on this device</h2><p class="hint">Open the team link, or enter the team passcode once, to load the vendor list, PCR register and deck defaults. They then stay on this device.</p>
   <form class="row" onsubmit="event.preventDefault();unlock(document.getElementById('passIn').value)"><input id="passIn" type="password" autocomplete="off" placeholder="Team passcode" style="max-width:320px"><button class="pri" type="submit" id="unlockBtn">Unlock</button></form></div>
  <div class="card"><h2 style="margin-bottom:12px">How it works</h2><div class="steps" id="steps"></div></div>
  <div>
@@ -899,7 +899,7 @@ async function unlock(pass){pass=String(pass||"").trim();if(!pass)return toast("
  try{const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
   const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(BUNDLE.salt),iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},true,["decrypt"]);
   const d=await decryptWith(key);applyBundle(d);try{localStorage.setItem("pcr_key",ub64(await crypto.subtle.exportKey("raw",key)))}catch(e){}
-  document.getElementById("passIn").value="";toast(`Unlocked: ${new Set(VEND.map(r=>r.vendor)).size} vendors and ${REG.length} PCRs loaded.`);renderTab()}
+  const pi=document.getElementById("passIn");if(pi)pi.value="";toast(`Unlocked: ${new Set(VEND.map(r=>r.vendor)).size} vendors and ${REG.length} PCRs loaded.`);renderTab()}
  catch(e){toast(e&&e.name==="OperationError"?"That passcode isn't right.":"Couldn't unlock: "+(e.message||e))}finally{if(btn){btn.disabled=false;btn.textContent="Unlock"}}}
 async function autoUnlock(){if(!BUNDLE||bundleLoaded())return;let k;try{k=localStorage.getItem("pcr_key")}catch(e){}if(!k)return;
  try{const key=await crypto.subtle.importKey("raw",b64(k),{name:"AES-GCM"},false,["decrypt"]);applyBundle(await decryptWith(key));toast("SEVEN data updated to the latest version.");renderTab()}catch(e){}}
@@ -1125,7 +1125,9 @@ async function newPCR(){if(!await ask("Start a new PCR? Save the current one fir
 function ask(msg){return new Promise(res=>{const m=document.getElementById("modal");m.querySelector(".msg").textContent=msg;m.querySelector(".body").innerHTML="";m.style.display="flex";
  m.querySelector(".ok").onclick=()=>{m.style.display="none";res(true)};m.querySelector(".no").onclick=()=>{m.style.display="none";res(false)}})}
 
-loadLogo();autoUnlock();
+loadLogo();
+let linkPass="";{const m=location.hash.match(/^#(?:k|key|unlock)=([^&]+)/);if(m){linkPass=decodeURIComponent(m[1]);try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}}
+if(linkPass&&!bundleLoaded())unlock(linkPass);else autoUnlock();
 let startTab=location.hash.slice(1);if(!startTab){try{startTab=localStorage.getItem("pcr_tab")||""}catch(e){}}
 go(startTab||"home");
 window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==tab)go(k)});
