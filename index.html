@@ -1130,7 +1130,7 @@ let linkPass="";{const m=location.hash.match(/^#(?:k|key|unlock)=([^&]+)/);if(m)
 if(linkPass&&!bundleLoaded())unlock(linkPass);else autoUnlock();
 let startTab=location.hash.slice(1);if(!startTab){try{startTab=localStorage.getItem("pcr_tab")||""}catch(e){}}
 go(startTab||"home");
-window.addEventListener("hashchange",()=>{const k=location.hash.slice(1);if(k&&k!==tab)go(k)});
+window.addEventListener("hashchange",()=>{const m=location.hash.match(/^#(?:k|key|unlock)=([^&]+)/);if(m){const p=decodeURIComponent(m[1]);try{history.replaceState(null,"",location.pathname+location.search+"#"+tab)}catch(e){}if(!bundleLoaded())unlock(p);return}const k=location.hash.slice(1);if(k&&k!==tab)go(k)});
 </script>
 </body>
 </html>
